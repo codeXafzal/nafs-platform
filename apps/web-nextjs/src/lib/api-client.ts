@@ -188,33 +188,49 @@ export async function apiPublishMasjid(record: MasjidRecord): Promise<MasjidReco
 
 export async function apiGetSalahLogs(ownerId: string, date: string): Promise<Record<string, SalahLogRecord>> {
   const key = `nafs_salah_${ownerId}_${date}`;
+  const unitsKey = `nafs_units_${ownerId}_${date}`;
   const localMap: Record<string, SalahLogRecord> = JSON.parse(localStorage.getItem(key) || '{}');
+  const localUnits: Record<string, string[]> = JSON.parse(localStorage.getItem(unitsKey) || '{}');
+
   try {
-    const res = await fetch(`${GO_API}/api/v1/salah?owner_id=${encodeURIComponent(ownerId)}&date=${date}`);
+    const res = await fetch(`/api/salah?owner_id=${encodeURIComponent(ownerId)}&date=${encodeURIComponent(date)}`);
     if (res.ok) {
       const rows: SalahLogRecord[] = await res.json();
       if (Array.isArray(rows) && rows.length > 0) {
         rows.forEach((r) => {
           localMap[r.prayer_name] = {
             ...r,
-            completed_units: localMap[r.prayer_name]?.completed_units || r.completed_units,
+            completed_units:
+              localUnits[r.prayer_name] ||
+              localMap[r.prayer_name]?.completed_units ||
+              r.completed_units ||
+              [],
           };
         });
         localStorage.setItem(key, JSON.stringify(localMap));
       }
     }
   } catch {}
+
   return localMap;
 }
 
 export async function apiSaveSalahLog(record: SalahLogRecord): Promise<void> {
   const key = `nafs_salah_${record.owner_id}_${record.prayer_date}`;
+  const unitsKey = `nafs_units_${record.owner_id}_${record.prayer_date}`;
+
   const existing = JSON.parse(localStorage.getItem(key) || '{}');
   existing[record.prayer_name] = record;
   localStorage.setItem(key, JSON.stringify(existing));
 
+  if (record.completed_units) {
+    const existingUnits = JSON.parse(localStorage.getItem(unitsKey) || '{}');
+    existingUnits[record.prayer_name] = record.completed_units;
+    localStorage.setItem(unitsKey, JSON.stringify(existingUnits));
+  }
+
   try {
-    await fetch(`${GO_API}/api/v1/salah`, {
+    await fetch('/api/salah', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(record),

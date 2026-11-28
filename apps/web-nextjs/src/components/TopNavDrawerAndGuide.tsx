@@ -4,11 +4,11 @@ import React, { useEffect, useState } from 'react';
 import {
   BookMarked,
   BookOpen,
+  Calendar,
   Compass,
   Eye,
   GraduationCap,
   Home,
-  Landmark,
   Menu,
   MessageSquareText,
   ScrollText,
@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 
-export type MainTabId = 'salah' | 'quran' | 'hadith' | 'seerah' | 'dhikr';
+export type MainTabId = 'salah' | 'quran' | 'hadith' | 'seerah' | 'dhikr' | 'calendar';
 
 export interface GuideAction {
   label: string;
@@ -40,7 +40,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
   const [searchInput, setSearchInput] = useState('');
   const [guideReply, setGuideReply] = useState<{ text: string; actions: GuideAction[] } | null>(null);
 
-  // Youth-to-Elderly Accessibility Preferences
   const [fontScale, setFontScale] = useState<'normal' | 'lg' | 'xl'>('normal');
   const [highContrast, setHighContrast] = useState<boolean>(false);
 
@@ -68,7 +67,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
     const q = raw.trim().toLowerCase();
     if (!q) return;
 
-    // 1. Direct Surah number match (e.g., "surah 18", "surah 36", "kahf", "yaseen", "mulk")
     const surahNumMatch = q.match(/\bsurah\s*(\d{1,3})\b/);
     if (surahNumMatch) {
       const num = Math.min(114, Math.max(1, Number(surahNumMatch[1])));
@@ -105,7 +103,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
       return;
     }
 
-    // 2. Direct Hadith reference (e.g., "bukhari 1", "muslim 650", "nawawi 13")
     const hadithMatch = q.match(/\b(bukhari|muslim|nawawi|riyadussalihin|abudawud|tirmidhi|nasai|ibnmajah|malik)\s*#?\s*(\d+)\b/);
     if (hadithMatch) {
       const book = hadithMatch[1];
@@ -118,7 +115,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
       return;
     }
 
-    // 3. Topic & Feature Routing
     if (q.includes('hadith') || q.includes('bukhari') || q.includes('muslim') || q.includes('sunnah')) {
       setGuideReply({
         text: 'Browse 9 authentic Hadith collections in Arabic & English with zero API keys.',
@@ -137,18 +133,23 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
       });
     } else if (q.includes('alarm') || q.includes('azan') || q.includes('fajr') || q.includes('masjid') || q.includes('namaz') || q.includes('salah')) {
       setGuideReply({
-        text: 'Manage 5-minute pre-Azan & pre-Salah alarms, test Fajr wake-up, capture your live GPS, or scan a Masjid board on the Home screen.',
+        text: 'Manage 5-minute pre-Azan & pre-Salah alarms, test Fajr wake-up, capture your live GPS, or log Salah on the Home screen.',
         actions: [{ label: 'Go to Salah & Alarms Home', tab: 'salah' }],
       });
-    } else if (q.includes('seerah') || q.includes('prophet') || q.includes('biography')) {
+    } else if (q.includes('seerah') || q.includes('prophet') || q.includes('map')) {
       setGuideReply({
-        text: 'Explore the life of Prophet Muhammad ﷺ and the Khulafa ar-Rashideen in the Seerah section.',
-        actions: [{ label: 'Open Seerah ﷺ', tab: 'seerah' }],
+        text: 'Explore the animated year-by-year Seerah map of Prophet Muhammad ﷺ.',
+        actions: [{ label: 'Open Animated Seerah Map ﷺ', tab: 'seerah' }],
       });
-    } else if (q.includes('qibla') || q.includes('dhikr') || q.includes('tasbih') || q.includes('dua')) {
+    } else if (q.includes('calendar') || q.includes('hijri') || q.includes('ramadan') || q.includes('fast')) {
       setGuideReply({
-        text: 'Find the exact Kaaba Qibla compass and daily Dhikr counter in Dhikr & Qibla.',
-        actions: [{ label: 'Open Dhikr & Qibla', tab: 'dhikr' }],
+        text: 'View side-by-side Hijri and Gregorian dates with Sunnah fasting days highlighted.',
+        actions: [{ label: 'Open Dual Hijri Calendar', tab: 'calendar' }],
+      });
+    } else if (q.includes('qibla') || q.includes('dhikr') || q.includes('tasbih') || q.includes('garden')) {
+      setGuideReply({
+        text: 'Water your Tasbih Garden of Deeds and check exact Kaaba Qibla direction.',
+        actions: [{ label: 'Open Tasbih Garden & Qibla', tab: 'dhikr' }],
       });
     } else {
       setGuideReply({
@@ -156,7 +157,7 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
         actions: [
           { label: 'Search in Quran Study Centre', tab: 'quran', quranMode: 'study' },
           { label: 'Browse Hadith Library', tab: 'hadith', hadithBook: 'bukhari', hadithNum: 1 },
-          { label: 'Salah Timings & Alarms', tab: 'salah' },
+          { label: 'Salah Timings & Dashboard', tab: 'salah' },
         ],
       });
     }
@@ -165,7 +166,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
 
   return (
     <>
-      {/* Top-Left Home/Settings Trigger + Quick Navigation Search Bar */}
       <div className="mb-3 flex items-center gap-2">
         <button
           type="button"
@@ -188,7 +188,7 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
           <input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search Surah, Bukhari 1, Qibla, or ask guide..."
+            placeholder="Search Surah, Bukhari 1, Seerah, or ask guide..."
             className="w-full bg-transparent px-2 py-0.5 text-xs text-[#f3f0e8] focus:outline-none"
           />
           <button
@@ -202,8 +202,8 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
                   actions: [
                     { label: 'Home: Salah & 5m Alarms', tab: 'salah' },
                     { label: 'Al-Quran Reader', tab: 'quran', quranMode: 'map' },
-                    { label: 'Quran Study Centre', tab: 'quran', quranMode: 'study' },
-                    { label: 'Hadith Library (9 Books)', tab: 'hadith', hadithBook: 'bukhari', hadithNum: 1 },
+                    { label: 'Animated Seerah Map ﷺ', tab: 'seerah' },
+                    { label: 'Tasbih Garden & Qibla', tab: 'dhikr' },
                   ],
                 });
                 setGuideOpen(true);
@@ -217,7 +217,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
         </form>
       </div>
 
-      {/* Navigation Guide Chatbot Popover */}
       {guideOpen && guideReply && (
         <div className="mb-3 rounded-xl border border-[#3d7a68] bg-[#161920] p-3.5 text-xs">
           <div className="mb-1.5 flex items-center justify-between">
@@ -249,7 +248,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
         </div>
       )}
 
-      {/* Top-Left Slide-Over Home & Accessibility Settings Drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex bg-black/75">
           <div className="flex h-full w-80 max-w-[85vw] flex-col justify-between border-r border-[#252932] bg-[#161920] p-5 overflow-y-auto">
@@ -268,7 +266,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
                 </button>
               </div>
 
-              {/* Direct Feature Links */}
               <div className="mt-4 space-y-1.5">
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#9ca3af]">
                   All Features
@@ -280,8 +277,9 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
                     { label: 'Al-Quran — Simple Reader', tab: 'quran', quranMode: 'map', Icon: BookOpen },
                     { label: 'Quran Study Centre & Tafseer', tab: 'quran', quranMode: 'study', Icon: GraduationCap },
                     { label: 'Hadith Library (9 Free Books)', tab: 'hadith', Icon: BookMarked },
-                    { label: 'Seerah of Prophet ﷺ & Khulafa', tab: 'seerah', Icon: ScrollText },
-                    { label: 'Dhikr & Qibla Compass', tab: 'dhikr', Icon: Compass },
+                    { label: 'Animated Seerah Map ﷺ', tab: 'seerah', Icon: ScrollText },
+                    { label: 'Tasbih Garden & Qibla Compass', tab: 'dhikr', Icon: Compass },
+                    { label: 'Dual Hijri & Gregorian Calendar', tab: 'calendar', Icon: Calendar },
                   ] as const
                 ).map(({ label, tab, Icon, ...rest }) => {
                   const isCurrent = activeTab === tab && !('quranMode' in rest);
@@ -310,7 +308,6 @@ export function TopNavDrawerAndGuide({ activeTab, onNavigate }: Props) {
                 })}
               </div>
 
-              {/* Universal Accessibility Settings (Youth & Elders) */}
               <div className="mt-5 border-t border-[#252932] pt-4">
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#f3f0e8]">
                   <Settings className="h-3.5 w-3.5 text-[#c8a265]" />

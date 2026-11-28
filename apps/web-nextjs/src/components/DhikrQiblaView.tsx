@@ -1,141 +1,330 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Compass, RotateCcw } from 'lucide-react';
+import { Compass, Droplets, RotateCcw, Sparkles, Sprout, Trees } from 'lucide-react';
 import { calculateQiblaBearing } from '@/lib/islamic-core';
 
-const DHIKR_PRESETS = [
-  { ar: 'سُبْحَانَ اللَّهِ', en: 'SubhanAllah (Glory be to Allah)', target: 33 },
-  { ar: 'الْحَمْدُ لِلَّهِ', en: 'Alhamdulillah (All praise is for Allah)', target: 33 },
-  { ar: 'اللَّهُ أَكْبَرُ', en: 'Allahu Akbar (Allah is the Greatest)', target: 34 },
-  { ar: 'أَسْتَغْفِرُ اللَّهَ', en: 'Astaghfirullah (I seek Allah\'s forgiveness)', target: 100 },
+interface Props {
+  coords: { lat: number; lng: number };
+}
+
+interface DhikrPreset {
+  id: string;
+  arabic: string;
+  transliteration: string;
+  meaning: string;
+  target: number;
+  pointsPerTap: number;
+  gardenPrompt: string;
+}
+
+const DHIKR_PRESETS: DhikrPreset[] = [
+  {
+    id: 'subhanallah',
+    arabic: 'سُبْحَانَ اللَّهِ',
+    transliteration: 'SubhanAllah',
+    meaning: 'Glory be to Allah',
+    target: 33,
+    pointsPerTap: 10,
+    gardenPrompt: 'Every SubhanAllah plants a seed of light in your garden.',
+  },
+  {
+    id: 'alhamdulillah',
+    arabic: 'الْحَمْدُ لِلَّهِ',
+    transliteration: 'Alhamdulillah',
+    meaning: 'All praise is due to Allah',
+    target: 33,
+    pointsPerTap: 10,
+    gardenPrompt: 'Gratitude waters your sapling and fills the scales of good deeds.',
+  },
+  {
+    id: 'allahuakbar',
+    arabic: 'اللَّهُ أَكْبَرُ',
+    transliteration: 'Allahu Akbar',
+    meaning: 'Allah is the Greatest',
+    target: 34,
+    pointsPerTap: 10,
+    gardenPrompt: 'Magnifying Allah strengthens the roots and branches of your tree.',
+  },
+  {
+    id: 'istighfar',
+    arabic: 'أَسْتَغْفِرُ اللَّهَ',
+    transliteration: 'Astaghfirullah',
+    meaning: 'I seek forgiveness from Allah',
+    target: 100,
+    pointsPerTap: 12,
+    gardenPrompt: 'Istighfar brings refreshing rain to clear wilted leaves and bring barakah.',
+  },
+  {
+    id: 'durood',
+    arabic: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ',
+    transliteration: 'Allahumma salli ‘ala Muhammad',
+    meaning: 'O Allah, send blessings upon Muhammad ﷺ',
+    target: 100,
+    pointsPerTap: 15,
+    gardenPrompt: 'Sending salawat makes your garden blossom with fragrant flowers.',
+  },
 ];
 
-export function DhikrQiblaView({ coords }: { coords: { lat: number; lng: number } }) {
-  const [presetIdx, setPresetIdx] = useState(0);
-  const [count, setCount] = useState(0);
-  const [heading, setHeading] = useState<number | null>(null);
-  const [sensorStatus, setSensorStatus] = useState('Tap Calibrate to align compass sensor');
+export function DhikrQiblaView({ coords }: Props) {
+  const [selectedPreset, setSelectedPreset] = useState<DhikrPreset>(DHIKR_PRESETS[0]);
+  const [sessionCount, setSessionCount] = useState<number>(0);
+  const [deedPoints, setDeedPoints] = useState<number>(0);
+  const [orchardTrees, setOrchardTrees] = useState<number>(0);
+  const [waterSplash, setWaterSplash] = useState<boolean>(false);
+  const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
 
-  const qiblaBearing = calculateQiblaBearing(coords.lat, coords.lng);
-  const current = DHIKR_PRESETS[presetIdx];
-
-  // Keep phone screen awake during post-Salah Tasbih
   useEffect(() => {
-    let wakeLock: { release: () => Promise<void> } | null = null;
-    if ('wakeLock' in navigator) {
-      (navigator as Navigator & { wakeLock: { request: (t: string) => Promise<{ release: () => Promise<void> }> } })
-        .wakeLock.request('screen')
-        .then((lock) => { wakeLock = lock; })
-        .catch(() => {});
-    }
-    return () => {
-      if (wakeLock) wakeLock.release().catch(() => {});
+    const savedPoints = Number(localStorage.getItem('nafs_deed_points') || '0');
+    const savedTrees = Number(localStorage.getItem('nafs_orchard_trees') || '0');
+    setDeedPoints(savedPoints);
+    setOrchardTrees(savedTrees);
+
+    const handleOrientation = (e: DeviceOrientationEvent) => {
+      const ev = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
+      if (typeof ev.webkitCompassHeading === 'number') {
+        setDeviceHeading(ev.webkitCompassHeading);
+      } else if (typeof e.alpha === 'number') {
+        setDeviceHeading(360 - e.alpha);
+      }
     };
+
+    window.addEventListener('deviceorientation', handleOrientation);
+    return () => window.removeEventListener('deviceorientation', handleOrientation);
   }, []);
 
-  const handleTap = () => {
-    setCount((c) => c + 1);
+  const handleWaterGardenTap = () => {
+    const nextSession = sessionCount + 1;
+    let nextPoints = deedPoints + selectedPreset.pointsPerTap;
+    let nextTrees = orchardTrees;
+
+    if (nextPoints >= 500) {
+      nextTrees += 1;
+      nextPoints -= 500;
+      setOrchardTrees(nextTrees);
+      localStorage.setItem('nafs_orchard_trees', String(nextTrees));
+    }
+
+    setSessionCount(nextSession);
+    setDeedPoints(nextPoints);
+    localStorage.setItem('nafs_deed_points', String(nextPoints));
+
+    setWaterSplash(true);
+    setTimeout(() => setWaterSplash(false), 380);
+
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       navigator.vibrate(25);
     }
   };
 
-  const enableCompass = async () => {
-    setSensorStatus(`Kaaba Bearing: ${qiblaBearing.toFixed(1)}° from True North`);
-    const devOrient = DeviceOrientationEvent as unknown as {
-      requestPermission?: () => Promise<'granted' | 'denied'>;
-    };
-    if (typeof devOrient.requestPermission === 'function') {
-      try {
-        const perm = await devOrient.requestPermission();
-        if (perm !== 'granted') {
-          setSensorStatus(`Permission denied • Kaaba is ${qiblaBearing.toFixed(1)}° from True North`);
-          return;
-        }
-      } catch {}
-    }
+  const growthStage =
+    deedPoints < 60
+      ? { level: 1, name: 'Seedling in Soil' }
+      : deedPoints < 160
+      ? { level: 2, name: 'Fresh Green Sprout' }
+      : deedPoints < 300
+      ? { level: 3, name: 'Growing Sapling' }
+      : deedPoints < 420
+      ? { level: 4, name: 'Blossoming Shrub' }
+      : { level: 5, name: 'Fruit-Bearing Tree' };
 
-    const onOrient = (e: DeviceOrientationEvent & { webkitCompassHeading?: number }) => {
-      if (typeof e.webkitCompassHeading === 'number') {
-        setHeading(e.webkitCompassHeading);
-      } else if (e.alpha !== null) {
-        setHeading(360 - e.alpha);
-      }
-    };
-
-    window.addEventListener('deviceorientationabsolute', onOrient as EventListener);
-    window.addEventListener('deviceorientation', onOrient as EventListener);
-  };
-
-  const needleRotation = heading !== null ? qiblaBearing - heading : qiblaBearing;
+  const progressPct = Math.min(100, Math.round((deedPoints / 500) * 100));
+  const qiblaBearing = Math.round(calculateQiblaBearing(coords.lat, coords.lng));
+  const needleRotation = deviceHeading !== null ? qiblaBearing - deviceHeading : qiblaBearing;
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[#252932] bg-[#161920] p-5 text-center">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#c8a265]">
-          Post-Salah Tasbih & Adhkar
-        </span>
-        <div className="mt-4 text-3xl font-semibold text-[#f3f0e8]">{current.ar}</div>
-        <div className="mt-1 text-xs text-[#9ca3af]">{current.en}</div>
+      <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#529984]">
+              Tasbih • Garden of Deeds
+            </span>
+            <h2 className="font-serif text-lg font-bold text-[#f3f0e8]">{growthStage.name}</h2>
+          </div>
 
-        <div className="my-5 font-serif text-5xl font-bold text-[#f3f0e8] tabular-nums">
-          {count} <span className="text-xl font-normal text-[#6b7280]">/ {current.target}</span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[#3d7a68]/60 bg-[#1e2c29] px-2.5 py-1 text-xs font-semibold text-[#a7d7c5]">
+              <Trees className="h-3.5 w-3.5 text-[#529984]" />
+              <span>{orchardTrees} Trees</span>
+            </span>
+            <span className="rounded-lg border border-[#c8a265]/40 bg-[#1f1c16] px-2.5 py-1 text-xs font-bold text-[#c8a265] tabular-nums">
+              {deedPoints} pts
+            </span>
+          </div>
         </div>
 
-        <div className="flex justify-center gap-2.5">
-          <button
-            onClick={handleTap}
-            className="rounded-lg bg-[#3d7a68] px-8 py-3 text-sm font-semibold text-white active:opacity-90"
-          >
-            Count Dhikr
-          </button>
-          <button
-            onClick={() => setCount(0)}
-            className="rounded-lg border border-[#252932] bg-[#0f1115] px-3.5 py-3 text-[#9ca3af]"
-            title="Reset counter"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
+        {/* Animated Growing Plant SVG */}
+        <div className="relative mt-3 flex flex-col items-center justify-center overflow-hidden rounded-xl border border-[#252932] bg-gradient-to-b from-[#0f141c] to-[#131b18] pt-4 pb-2">
+          {waterSplash && (
+            <div className="absolute top-3 right-4 inline-flex items-center gap-1 rounded-full bg-[#3d7a68]/30 px-2.5 py-0.5 text-[11px] font-semibold text-[#a7d7c5] animate-bounce">
+              <Droplets className="h-3 w-3" /> +{selectedPreset.pointsPerTap} Watered
+            </div>
+          )}
+
+          <svg viewBox="0 0 220 150" className="h-36 w-56">
+            <ellipse cx="110" cy="138" rx="75" ry="10" fill="#2a221b" />
+            <ellipse cx="110" cy="136" rx="52" ry="6" fill="#3a2e24" />
+
+            {growthStage.level === 1 && (
+              <ellipse cx="110" cy="131" rx="6" ry="4" fill="#c8a265" />
+            )}
+
+            {growthStage.level >= 2 && (
+              <path
+                d={
+                  growthStage.level === 2
+                    ? 'M 110,135 Q 108,120 110,108'
+                    : growthStage.level === 3
+                    ? 'M 110,135 Q 106,105 110,80'
+                    : 'M 110,135 Q 105,95 110,55'
+                }
+                stroke="#4d8b6f"
+                strokeWidth={growthStage.level >= 4 ? '6' : '3.5'}
+                strokeLinecap="round"
+                fill="none"
+              />
+            )}
+
+            {growthStage.level >= 2 && (
+              <>
+                <ellipse cx="98" cy="112" rx="11" ry="5" transform="rotate(-25 98 112)" fill="#529984" />
+                <ellipse cx="122" cy="108" rx="11" ry="5" transform="rotate(25 122 108)" fill="#68b39b" />
+              </>
+            )}
+
+            {growthStage.level >= 3 && (
+              <>
+                <ellipse cx="92" cy="88" rx="15" ry="7" transform="rotate(-20 92 88)" fill="#3d7a68" />
+                <ellipse cx="128" cy="84" rx="15" ry="7" transform="rotate(20 128 84)" fill="#529984" />
+                <circle cx="110" cy="74" r="14" fill="#468c76" />
+              </>
+            )}
+
+            {growthStage.level >= 4 && (
+              <>
+                <circle cx="88" cy="64" r="20" fill="#3d7a68" />
+                <circle cx="132" cy="64" r="20" fill="#3d7a68" />
+                <circle cx="110" cy="48" r="24" fill="#529984" />
+                <circle cx="94" cy="54" r="3.5" fill="#f3f0e8" />
+                <circle cx="125" cy="52" r="3.5" fill="#f3f0e8" />
+                <circle cx="110" cy="36" r="3.5" fill="#f3f0e8" />
+              </>
+            )}
+
+            {growthStage.level >= 5 && (
+              <>
+                <circle cx="86" cy="68" r="4.5" fill="#c8a265" />
+                <circle cx="134" cy="68" r="4.5" fill="#c8a265" />
+                <circle cx="104" cy="46" r="4.5" fill="#c8a265" />
+                <circle cx="119" cy="56" r="4.5" fill="#c8a265" />
+              </>
+            )}
+          </svg>
+
+          <div className="w-full px-4 pt-1">
+            <div className="mb-1 flex justify-between text-[10px] text-[#9ca3af]">
+              <span>Next Orchard Tree Growth</span>
+              <span className="tabular-nums">{deedPoints} / 500 pts</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0f1115]">
+              <div
+                style={{ width: `${progressPct}%` }}
+                className="h-full rounded-full bg-[#529984] transition-all duration-300"
+              />
+            </div>
+          </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-          {DHIKR_PRESETS.map((p, i) => (
+        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+          {DHIKR_PRESETS.map((preset) => (
             <button
-              key={p.en}
-              onClick={() => { setPresetIdx(i); setCount(0); }}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                presetIdx === i
+              key={preset.id}
+              type="button"
+              onClick={() => {
+                setSelectedPreset(preset);
+                setSessionCount(0);
+              }}
+              className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                selectedPreset.id === preset.id
                   ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
                   : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
               }`}
             >
-              {p.en.split(' ')[0]} ({p.target})
+              {preset.transliteration}
             </button>
           ))}
         </div>
+
+        <div className="mt-3 rounded-xl border border-[#252932] bg-[#0f1115] p-4 text-center">
+          <div className="text-2xl font-bold text-[#f3f0e8]">{selectedPreset.arabic}</div>
+          <div className="mt-1 text-sm font-semibold text-[#c8a265]">{selectedPreset.transliteration}</div>
+          <div className="text-xs text-[#9ca3af]">{selectedPreset.meaning}</div>
+
+          <button
+            type="button"
+            onClick={handleWaterGardenTap}
+            className="mt-4 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-[#529984] bg-[#1e2c29] py-5 text-[#f3f0e8] active:scale-[0.99]"
+          >
+            <span className="font-serif text-3xl font-bold tabular-nums">
+              {sessionCount} <span className="text-base font-normal text-[#9ca3af]">/ {selectedPreset.target}</span>
+            </span>
+            <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#a7d7c5]">
+              <Sprout className="h-4 w-4 text-[#529984]" />
+              <span>Tap to Recite & Water Plant (+{selectedPreset.pointsPerTap} pts)</span>
+            </span>
+          </button>
+
+          <div className="mt-3 flex items-center justify-between text-[11px] text-[#9ca3af]">
+            <span className="inline-flex items-center gap-1 text-left">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#c8a265]" />
+              <span>{selectedPreset.gardenPrompt}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSessionCount(0)}
+              className="ml-2 inline-flex shrink-0 items-center gap-1 rounded border border-[#252932] bg-[#161920] px-2 py-1 text-[10px] text-[#d6d3cb]"
+            >
+              <RotateCcw className="h-3 w-3" /> Reset
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div className="rounded-xl border border-[#252932] bg-[#161920] p-5 text-center">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#529984]">
-          <Compass className="h-4 w-4" /> True-North Qibla Direction (Works Offline)
-        </div>
-        <p className="mt-1 text-xs text-[#9ca3af]">{sensorStatus}</p>
-
-        <div className="relative mx-auto my-5 flex h-48 w-48 items-center justify-center rounded-full border-2 border-[#2e3542] bg-[#0f1115]">
-          <span className="absolute top-2 text-[10px] font-bold text-[#6b7280]">N</span>
-          <div
-            style={{ transform: `rotate(${needleRotation}deg)` }}
-            className="h-32 w-1 rounded-full bg-gradient-to-t from-[#374151] via-[#6b7280] to-[#c8a265] transition-transform duration-150"
-          />
+      {/* Qibla Compass */}
+      <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#c8a265]">
+              Direction to Kaaba, Makkah
+            </span>
+            <h3 className="font-serif text-base font-bold text-[#f3f0e8]">Qibla Bearing: {qiblaBearing}°</h3>
+          </div>
+          <Compass className="h-5 w-5 text-[#529984]" />
         </div>
 
-        <button
-          onClick={enableCompass}
-          className="rounded-lg border border-[#252932] bg-[#0f1115] px-4 py-2 text-xs font-medium text-[#d1d5db]"
-        >
-          Calibrate Compass Sensor
-        </button>
+        <div className="my-4 flex flex-col items-center justify-center">
+          <div className="relative flex h-36 w-36 items-center justify-center rounded-full border-2 border-[#252932] bg-[#0f1115]">
+            <span className="absolute top-2 text-[10px] font-bold text-[#9ca3af]">N</span>
+            <span className="absolute bottom-2 text-[10px] font-bold text-[#9ca3af]">S</span>
+            <span className="absolute left-2.5 text-[10px] font-bold text-[#9ca3af]">W</span>
+            <span className="absolute right-2.5 text-[10px] font-bold text-[#9ca3af]">E</span>
+
+            <div
+              style={{ transform: `rotate(${needleRotation}deg)` }}
+              className="flex h-24 w-1.5 flex-col items-center transition-transform duration-300"
+            >
+              <div className="h-12 w-1.5 rounded-t-full bg-[#529984]" />
+              <div className="h-12 w-1 rounded-b-full bg-[#374151]" />
+            </div>
+            <div className="absolute h-3 w-3 rounded-full bg-[#c8a265]" />
+          </div>
+          <p className="mt-2 text-[11px] text-[#9ca3af]">
+            {deviceHeading !== null
+              ? 'Live phone compass active — align green needle straight up'
+              : `Turn ${qiblaBearing}° clockwise from True North`}
+          </p>
+        </div>
       </div>
     </div>
   );

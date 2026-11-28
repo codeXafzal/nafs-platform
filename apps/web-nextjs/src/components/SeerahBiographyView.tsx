@@ -1,279 +1,405 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
-import { apiGetHadith } from '@/lib/api-client';
+import { ChevronLeft, ChevronRight, Compass, MapPin, Pause, Play, Sparkles } from 'lucide-react';
 
-interface BiographyChapter {
-  chapterNum: string;
+interface SeerahMilestone {
+  id: string;
+  yearLabel: string;
+  hijriEra: string;
+  ageLabel: string;
   title: string;
-  period: string;
-  sourceBook: string;
-  narrative: string[];
-  reflection: string;
+  placeName: string;
+  x: number;
+  y: number;
+  summary: string;
+  keyLesson: string;
 }
 
-const BIOGRAPHY_CHAPTERS: BiographyChapter[] = [
+const SEERAH_TIMELINE: SeerahMilestone[] = [
   {
-    chapterNum: 'Chapter I',
-    title: 'Al-Amin: Birth, Orphanhood & Trustworthy Youth',
-    period: '570 – 610 CE • Makkah',
-    sourceBook: 'Ar-Raheeq Al-Makhtum (The Sealed Nectar)',
-    narrative: [
-      'Born in Makkah in the Year of the Elephant into the noble clan of Banu Hashim, Muhammad ﷺ grew up knowing the weight of loss early—his father Abdullah passed away before his birth, and his mother Aminah passed away when he was six.',
-      'Raised first by his grandfather Abdul-Muttalib and then his uncle Abu Talib, he worked as a shepherd in the valleys of Makkah, learning patience, watchfulness, and gentleness toward every living creature.',
-      'Long before prophethood, the people of Makkah—even those who would later oppose him—entrusted him with their valuables and called him Al-Amin (The Trustworthy) and As-Sadiq (The Truthful).',
-    ],
-    reflection: 'True character is built in quiet honesty before anyone is watching.',
+    id: 'birth',
+    yearLabel: '570 CE',
+    hijriEra: '53 BH • Year of the Elephant',
+    ageLabel: 'Birth',
+    title: 'Birth of Prophet Muhammad ﷺ in Makkah',
+    placeName: 'Makkah al-Mukarramah',
+    x: 205,
+    y: 235,
+    summary:
+      'Born in Makkah into Banu Hashim after the protection of the Kaaba. Raised with integrity and truthfulness, earning the title Al-Amin (The Trustworthy) across the city.',
+    keyLesson: 'Character and honesty built trust long before public prophethood began.',
   },
   {
-    chapterNum: 'Chapter II',
-    title: 'The Cave of Hira & The Weight of Revelation',
-    period: '610 – 613 CE • Jabal an-Noor',
-    sourceBook: 'Sahih al-Bukhari & Ar-Raheeq Al-Makhtum',
-    narrative: [
-      'Distressed by the idolatry and injustice around the Kaaba, Rasoolullah ﷺ would retreat to the Cave of Hira with simple provisions of water and barley to reflect upon the Creator of the heavens and the earth.',
-      'In Ramadan, Angel Jibril (AS) came to him with the first verses of Surah Al-Alaq: "Read in the name of your Lord who created." Trembling, he returned home to Khadijah (RA), who comforted him: "By Allah, Allah will never disgrace you. You keep good relations with your kin, help the poor, serve your guests generously, and assist those struck by calamity."',
-    ],
-    reflection: 'When overwhelmed by responsibility, seek solace in prayer and sincere companionship.',
+    id: 'hira',
+    yearLabel: '610 CE',
+    hijriEra: '13 BH • Ramadan',
+    ageLabel: 'Age 40',
+    title: 'First Revelation at Cave Hira',
+    placeName: 'Jabal al-Nour (Cave Hira), Makkah',
+    x: 215,
+    y: 222,
+    summary:
+      'During solitary reflection in Cave Hira overlooking Makkah, Angel Jibril brought the opening verses of Surah Al-Alaq ("Iqra"), inaugurating the final revelation.',
+    keyLesson: 'Seeking stillness and reflection prepares the heart for divine guidance.',
   },
   {
-    chapterNum: 'Chapter III',
-    title: 'Steadfastness Through Persecution & Taif',
-    period: '614 – 621 CE • Makkah & Taif',
-    sourceBook: 'Seerah Ibn Hisham & Ar-Raheeq Al-Makhtum',
-    narrative: [
-      'For thirteen years in Makkah, the Prophet ﷺ and the early believers endured mockery, social boycott in Shib Abi Talib, and the loss of Khadijah (RA) and Abu Talib in the Year of Sorrow.',
-      'Walking over 90 kilometres to Taif seeking support, he was met with stones until his sandals were stained with blood. When the Angel of the Mountains offered to crush the city between two mountains, Rasoolullah ﷺ replied: "Rather, I hope that Allah will bring forth from their descendants people who will worship Allah alone."',
-    ],
-    reflection: 'Respond to harm with long-sighted mercy rather than immediate anger.',
+    id: 'abyssinia',
+    yearLabel: '615 CE',
+    hijriEra: '8 BH • First Migration',
+    ageLabel: 'Age 45',
+    title: 'Migration to Abyssinia (Axum)',
+    placeName: 'Axum, Abyssinia (Across the Red Sea)',
+    x: 92,
+    y: 315,
+    summary:
+      'As persecution intensified in Makkah, the Prophet ﷺ advised vulnerable companions to seek refuge across the Red Sea under the just Christian ruler Negus (Ashama).',
+    keyLesson: 'Protecting human dignity and seeking justice wherever it is found.',
   },
   {
-    chapterNum: 'Chapter IV',
-    title: 'The Hijrah & Building Brotherhood in Madinah',
-    period: '622 – 628 CE • Al-Madinah Al-Munawwarah',
-    sourceBook: 'Zad al-Ma\'ad & Ar-Raheeq Al-Makhtum',
-    narrative: [
-      'Upon arriving in Madinah, the first actions of Rasoolullah ﷺ were building Masjid an-Nabawi with his own hands alongside his companions, establishing brotherhood (Mu\'akhat) between the Muhajirin and Ansar, and drafting the Charter of Madinah guaranteeing justice and civic peace.',
-      'Even as leader of the community, he lived in a modest clay-brick room, slept on a woven palm mat that left marks on his side, and shared whatever little food entered his home.',
-    ],
-    reflection: 'Leadership in Islam is measured by service, humility, and fairness to neighbors.',
+    id: 'taif',
+    yearLabel: '619 CE',
+    hijriEra: '3 BH • Year of Sorrow',
+    ageLabel: 'Age 49',
+    title: 'Journey to Ta’if & Supplication of Mercy',
+    placeName: 'Ta’if Highlands',
+    x: 238,
+    y: 252,
+    summary:
+      'Following the passing of Khadijah (RA) and Abu Talib, the Prophet ﷺ walked to Ta’if inviting its leaders to faith. Despite harsh rejection, he prayed for their future generations rather than their destruction.',
+    keyLesson: 'Responded to hostility with patience, mercy, and hope for future generations.',
   },
   {
-    chapterNum: 'Chapter V',
-    title: 'Mercy at Makkah & The Farewell Sermon',
-    period: '630 – 632 CE • Makkah & Arafat',
-    sourceBook: 'Sahih Muslim & Ar-Raheeq Al-Makhtum',
-    narrative: [
-      'When Rasoolullah ﷺ entered Makkah peacefully after twenty years of hostility, he lowered his head in humility before Allah and pardoned his former persecutors with the words of Prophet Yusuf (AS): "No blame will there be upon you today."',
-      'At Arafat during his Farewell Pilgrimage, he stood before over a hundred thousand companions and declared universal human dignity: "An Arab has no superiority over a non-Arab, nor a non-Arab over an Arab, except by piety and good action."',
-    ],
-    reflection: 'Hold fast to the Quran, guard your daily Salah, and treat every human being with justice.',
-  },
-];
-
-interface DailyHabitStudy {
-  title: string;
-  source: string;
-  howHeLived: string;
-  dailyPractice: string;
-}
-
-const DAILY_LIFE_STUDIES: DailyHabitStudy[] = [
-  {
-    title: 'His Night Prayer & Rising Before Dawn',
-    source: 'Shamail al-Muhammadiyya (Imam at-Tirmidhi)',
-    howHeLived:
-      'Rasoolullah ﷺ slept early after Isha on his right side with his hand beneath his cheek, remembering Allah. He rose in the last third of the night, used the Miswak, and stood in calm, unhurried prayer—reciting each verse distinctly—until his feet swelled, saying: "Should I not be a grateful servant?"',
-    dailyPractice: 'Avoid aimless late-night scrolling after Isha and wake 15 minutes before Fajr for quiet two Rakahs.',
+    id: 'isra',
+    yearLabel: '620 CE',
+    hijriEra: '2 BH • Rajab',
+    ageLabel: 'Age 50',
+    title: 'Al-Isra wal-Mi’raj (Night Journey)',
+    placeName: 'Makkah to Masjid al-Aqsa, Jerusalem',
+    x: 112,
+    y: 62,
+    summary:
+      'Taken by night from Masjid al-Haram to Masjid al-Aqsa where he led all prior Prophets in prayer, then ascended through the heavens where the five daily Salah were gifted.',
+    keyLesson: 'Salah is the direct spiritual ascension and daily anchor of every believer.',
   },
   {
-    title: 'How He Spoke & Listened to People',
-    source: 'Shamail al-Muhammadiyya & Sahih al-Bukhari',
-    howHeLived:
-      'He never spoke unnecessarily, never interrupted anyone, and turned his entire body toward whoever addressed him. His words were clear, measured, and free of harshness or sarcasm—so clear that a listener could count every word.',
-    dailyPractice: 'Put down your phone when someone speaks to you and give them your undivided presence.',
+    id: 'hijrah',
+    yearLabel: '622 CE',
+    hijriEra: '1 AH • Beginning of Islamic Calendar',
+    ageLabel: 'Age 52',
+    title: 'The Hijrah to Madinah al-Munawwarah',
+    placeName: 'Madinah al-Munawwarah',
+    x: 168,
+    y: 158,
+    summary:
+      'Migrated northward to Yathrib (Madinah), established Masjid an-Nabawi, united the Muhajirun and Ansar in brotherhood, and drafted the Charter of Madinah.',
+    keyLesson: 'Faith flourishes through community brotherhood, civic justice, and shared responsibility.',
   },
   {
-    title: 'Simplicity in Food & Gratitude at the Table',
-    source: 'Zad al-Ma\'ad (Ibn al-Qayyim)',
-    howHeLived:
-      'Rasoolullah ﷺ never once criticized any food; if he liked it he ate it, and if he disliked it he quietly left it without complaint. He ate with his right hand from what was closest to him, praised Allah sincerely afterward, and shared meals with guests and the poor.',
-    dailyPractice: 'Say Bismillah before eating, never complain about a meal, and thank Allah aloud when finished.',
+    id: 'badr',
+    yearLabel: '624 CE',
+    hijriEra: '2 AH • 17 Ramadan',
+    ageLabel: 'Age 54',
+    title: 'Stand at Badr',
+    placeName: 'Wells of Badr (Southwest of Madinah)',
+    x: 146,
+    y: 176,
+    summary:
+      'Outnumbered three-to-one, the believers stood firm at Badr relying on sincere du’a, discipline, and consultation, marking a decisive turning point for the nascent community.',
+    keyLesson: 'Sincere reliance upon Allah paired with disciplined preparation overcomes odds.',
   },
   {
-    title: 'Gentleness Inside His Home',
-    source: 'Sahih al-Bukhari (Narrated by Aisha RA)',
-    howHeLived:
-      'When asked what the Prophet ﷺ did inside his house, Aisha (RA) replied: "He used to keep himself busy serving his family—mending his shoes, sewing his garment, and helping with household work—and when the call to prayer was heard, he would go out for Salah."',
-    dailyPractice: 'Greet your household with Salam and take care of one chore today without waiting to be asked.',
+    id: 'uhud',
+    yearLabel: '625 CE',
+    hijriEra: '3 AH • Shawwal',
+    ageLabel: 'Age 55',
+    title: 'Lessons of Mount Uhud',
+    placeName: 'Mount Uhud (North of Madinah)',
+    x: 174,
+    y: 145,
+    summary:
+      'North of Madinah at Mount Uhud, initial success shifted when archers left their post early. Even after suffering injuries, the Prophet ﷺ forgave his companions and consulted them gently.',
+    keyLesson: 'Steadfast obedience to principle matters even when victory appears within reach.',
+  },
+  {
+    id: 'khandaq',
+    yearLabel: '627 CE',
+    hijriEra: '5 AH • Shawwal',
+    ageLabel: 'Age 57',
+    title: 'Battle of the Trench (Al-Khandaq)',
+    placeName: 'Northern Perimeter of Madinah',
+    x: 162,
+    y: 149,
+    summary:
+      'Acting on Salman al-Farsi’s (RA) counsel, the Prophet ﷺ worked alongside companions digging a defensive trench around Madinah, peacefully thwarting a 10,000-strong siege.',
+    keyLesson: 'Wisdom, teamwork, and creative strategy prevent bloodshed.',
+  },
+  {
+    id: 'hudaybiyyah',
+    yearLabel: '628 CE',
+    hijriEra: '6 AH • Dhul Qi’dah',
+    ageLabel: 'Age 58',
+    title: 'Treaty of Hudaybiyyah',
+    placeName: 'Al-Hudaybiyyah (Outskirts of Makkah)',
+    x: 194,
+    y: 232,
+    summary:
+      'Signed a ten-year peace truce with Quraysh despite seemingly difficult terms. Revealed as a "Clear Victory" (Surah Al-Fath), the peace allowed Islam to spread rapidly across Arabia.',
+    keyLesson: 'Strategic peace opens doors that conflict never could.',
+  },
+  {
+    id: 'fath',
+    yearLabel: '630 CE',
+    hijriEra: '8 AH • 20 Ramadan',
+    ageLabel: 'Age 60',
+    title: 'Peaceful Opening of Makkah',
+    placeName: 'Kaaba, Makkah al-Mukarramah',
+    x: 205,
+    y: 235,
+    summary:
+      'Entered Makkah peacefully with 10,000 companions, cleared the Kaaba of idols, and declared general amnesty to former adversaries: "Go, for you are free."',
+    keyLesson: 'True strength is demonstrated through humility and forgiveness at the height of power.',
+  },
+  {
+    id: 'arafat',
+    yearLabel: '632 CE',
+    hijriEra: '10 AH • 9 Dhul Hijjah',
+    ageLabel: 'Age 62–63',
+    title: 'Farewell Pilgrimage & Sermon at Arafat',
+    placeName: 'Plain of Arafat, Makkah',
+    x: 218,
+    y: 240,
+    summary:
+      'Addressed over 100,000 companions at Mount Arafat proclaiming universal human equality, sanctity of life and property, and the rights of women before returning to Madinah.',
+    keyLesson: 'All humanity stands equal before Allah; superiority lies only in righteousness (Taqwa).',
   },
 ];
 
 export function SeerahBiographyView() {
-  const [chapterIdx, setChapterIdx] = useState(0);
-  const [habitIdx, setHabitIdx] = useState(0);
-  const [book, setBook] = useState('bukhari');
-  const [hadithNum, setHadithNum] = useState(1);
-  const [hadith, setHadith] = useState<{ en: string; ar: string } | null>(null);
-  const [loadingHadith, setLoadingHadith] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   useEffect(() => {
-    const savedChapter = Number(localStorage.getItem('nafs_seerah_chapter') || '0');
-    if (savedChapter >= 0 && savedChapter < BIOGRAPHY_CHAPTERS.length) {
-      setChapterIdx(savedChapter);
-    }
-  }, []);
-
-  const changeChapter = (nextIdx: number) => {
-    setChapterIdx(nextIdx);
-    localStorage.setItem('nafs_seerah_chapter', String(nextIdx));
-  };
-
-  useEffect(() => {
-    let active = true;
-    setLoadingHadith(true);
-    apiGetHadith(book, hadithNum)
-      .then((res) => {
-        if (!active) return;
-        setHadith({
-          en: res.english?.hadiths?.[0]?.text || 'Narration unavailable.',
-          ar: res.arabic?.hadiths?.[0]?.text || '',
-        });
-      })
-      .catch(() => {
-        if (active) setHadith({ en: 'Unable to fetch Hadith offline.', ar: '' });
-      })
-      .finally(() => {
-        if (active) setLoadingHadith(false);
+    if (!isPlaying) return;
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => {
+        if (prev >= SEERAH_TIMELINE.length - 1) {
+          setIsPlaying(false);
+          return prev;
+        }
+        return prev + 1;
       });
-    return () => { active = false; };
-  }, [book, hadithNum]);
+    }, 3400);
+    return () => clearInterval(timer);
+  }, [isPlaying]);
 
-  const chapter = BIOGRAPHY_CHAPTERS[chapterIdx];
-  const habit = DAILY_LIFE_STUDIES[habitIdx];
+  const current = SEERAH_TIMELINE[activeIndex];
+  const visitedPathPoints = SEERAH_TIMELINE.slice(0, activeIndex + 1)
+    .map((m) => `${m.x},${m.y}`)
+    .join(' ');
 
   return (
-    <div className="space-y-5">
-      {/* SECTION 1: SPECIAL BIOGRAPHY OF RASOOLULLAH SAW */}
-      <article className="rounded-xl border border-[#252932] bg-[#161920] p-5">
-        <div className="flex items-center justify-between border-b border-[#252932] pb-3">
+    <div className="space-y-4">
+      <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#c8a265]">
-              Seerah Biography • {chapter.chapterNum} of {BIOGRAPHY_CHAPTERS.length}
+              Interactive Seerah Atlas • 570 – 632 CE
             </span>
-            <p className="mt-0.5 text-xs text-[#9ca3af]">{chapter.period}</p>
+            <h2 className="font-serif text-lg font-bold text-[#f3f0e8]">
+              Life of Prophet Muhammad ﷺ
+            </h2>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              disabled={chapterIdx === 0}
-              onClick={() => changeChapter(chapterIdx - 1)}
-              className="rounded-lg border border-[#252932] bg-[#0f1115] p-1.5 text-[#d1d5db] disabled:opacity-30"
-              aria-label="Previous chapter"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              disabled={chapterIdx === BIOGRAPHY_CHAPTERS.length - 1}
-              onClick={() => changeChapter(chapterIdx + 1)}
-              className="rounded-lg border border-[#252932] bg-[#0f1115] p-1.5 text-[#d1d5db] disabled:opacity-30"
-              aria-label="Next chapter"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
 
-        <h2 className="mt-3.5 font-serif text-lg font-bold leading-snug text-[#f3f0e8]">
-          {chapter.title}
-        </h2>
-        <p className="mt-1 text-xs italic text-[#9ca3af]">Source: {chapter.sourceBook}</p>
-
-        <div className="mt-3.5 space-y-3 text-sm leading-relaxed text-[#d6d3cb]">
-          {chapter.narrative.map((para, idx) => (
-            <p key={idx}>{para}</p>
-          ))}
-        </div>
-
-        <div className="mt-4 border-l-2 border-[#c8a265] bg-[#0f1115] px-3.5 py-2.5 text-xs leading-relaxed text-[#e5dec9]">
-          <strong className="text-[#c8a265]">Lesson for Today:</strong> {chapter.reflection}
-        </div>
-      </article>
-
-      {/* SECTION 2: HOW NABI SAW LIVED HIS DAILY LIFE */}
-      <section className="rounded-xl border border-[#252932] bg-[#161920] p-5">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#529984]">
-          Daily Life & Character of Rasoolullah ﷺ
-        </span>
-        <h3 className="mt-1 font-serif text-base font-bold text-[#f3f0e8]">
-          Living by the Prophetic Example
-        </h3>
-
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {DAILY_LIFE_STUDIES.map((item, idx) => (
-            <button
-              key={item.title}
-              onClick={() => setHabitIdx(idx)}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                habitIdx === idx
-                  ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
-                  : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
-              }`}
-            >
-              {item.title.split('&')[0].trim()}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-4 border-t border-[#252932] pt-3.5">
-          <h4 className="font-serif text-sm font-bold text-[#f3f0e8]">{habit.title}</h4>
-          <p className="mt-0.5 text-[11px] text-[#9ca3af]">Recorded in {habit.source}</p>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#d6d3cb]">{habit.howHeLived}</p>
-          <div className="mt-3 rounded-lg border border-[#252932] bg-[#0f1115] p-3 text-xs text-[#a7d7c5]">
-            <strong>Practical Sunnah Habit:</strong> {habit.dailyPractice}
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 3: GRADED HADITH COLLECTIONS */}
-      <section className="rounded-xl border border-[#252932] bg-[#161920] p-5">
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9ca3af]">
-            <BookOpen className="h-3.5 w-3.5 text-[#529984]" /> Classical Hadith Reader
-          </span>
           <button
-            onClick={() => setHadithNum((n) => n + 1)}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#252932] bg-[#0f1115] px-2.5 py-1 text-xs font-medium text-[#d1d5db]"
+            type="button"
+            onClick={() => {
+              if (!isPlaying && activeIndex === SEERAH_TIMELINE.length - 1) {
+                setActiveIndex(0);
+              }
+              setIsPlaying((p) => !p);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#3d7a68] px-3.5 py-2 text-xs font-semibold text-white"
           >
-            <RefreshCw className="h-3 w-3" /> Next #{hadithNum + 1}
+            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            <span>{isPlaying ? 'Pause Map Tour' : 'Play Year-by-Year Tour'}</span>
           </button>
         </div>
 
-        <select
-          value={book}
-          onChange={(e) => { setBook(e.target.value); setHadithNum(1); }}
-          className="mt-3 w-full rounded-lg border border-[#252932] bg-[#0f1115] px-3 py-2 text-sm text-[#f3f0e8]"
-        >
-          <option value="bukhari">Sahih al-Bukhari</option>
-          <option value="muslim">Sahih Muslim</option>
-          <option value="tirmidhi">Jami` at-Tirmidhi</option>
-          <option value="abudawud">Sunan Abi Dawud</option>
-        </select>
+        {/* Interactive Animated Geographic SVG Map */}
+        <div className="relative mt-3.5 overflow-hidden rounded-xl border border-[#252932] bg-[#0b0e13]">
+          <svg viewBox="0 0 360 350" className="h-64 w-full select-none">
+            <g stroke="#1b202b" strokeWidth="1">
+              <line x1="0" y1="70" x2="360" y2="70" />
+              <line x1="0" y1="140" x2="360" y2="140" />
+              <line x1="0" y1="210" x2="360" y2="210" />
+              <line x1="0" y1="280" x2="360" y2="280" />
+              <line x1="90" y1="0" x2="90" y2="350" />
+              <line x1="180" y1="0" x2="180" y2="350" />
+              <line x1="270" y1="0" x2="270" y2="350" />
+            </g>
 
-        <div className="mt-3.5">
-          {loadingHadith ? (
-            <p className="text-xs text-[#9ca3af]">Loading Hadith #{hadithNum}...</p>
-          ) : (
-            hadith && (
-              <div>
-                <div className="text-xs font-semibold text-[#c8a265]">Hadith #{hadithNum}</div>
-                {hadith.ar && <p className="arabic-script my-2.5 text-lg text-[#f3f0e8]">{hadith.ar}</p>}
-                <p className="text-sm leading-relaxed text-[#d6d3cb]">{hadith.en}</p>
-              </div>
-            )
-          )}
+            {/* Arabian Peninsula Landmass */}
+            <path
+              d="M 85,20 L 125,45 L 145,140 L 195,260 L 235,345 L 355,345 L 355,20 Z"
+              fill="#151a22"
+              stroke="#26303d"
+              strokeWidth="1.5"
+            />
+            {/* Abyssinia / Horn of Africa Coast */}
+            <path
+              d="M 0,180 L 65,215 L 118,345 L 0,345 Z"
+              fill="#141820"
+              stroke="#26303d"
+              strokeWidth="1.5"
+            />
+
+            <text x="115" y="215" fill="#2c4a5e" fontSize="9" fontWeight="600" transform="rotate(64 115,215)">
+              RED SEA
+            </text>
+            <text x="242" y="135" fill="#374151" fontSize="10" fontWeight="700" letterSpacing="2">
+              ARABIAN PENINSULA
+            </text>
+            <text x="18" y="285" fill="#374151" fontSize="9" fontWeight="600">
+              ABYSSINIA
+            </text>
+            <text x="122" y="54" fill="#6b7280" fontSize="8">
+              Al-Aqsa
+            </text>
+            <text x="176" y="160" fill="#9ca3af" fontSize="9" fontWeight="600">
+              Madinah
+            </text>
+            <text x="214" y="236" fill="#9ca3af" fontSize="9" fontWeight="600">
+              Makkah
+            </text>
+
+            {activeIndex > 0 && (
+              <polyline
+                points={visitedPathPoints}
+                fill="none"
+                stroke="#c8a265"
+                strokeWidth="2"
+                strokeDasharray="4 3"
+                opacity="0.85"
+              />
+            )}
+
+            {SEERAH_TIMELINE.map((m, idx) => {
+              const isSelected = idx === activeIndex;
+              const isPast = idx < activeIndex;
+              return (
+                <g
+                  key={m.id}
+                  onClick={() => {
+                    setIsPlaying(false);
+                    setActiveIndex(idx);
+                  }}
+                  className="cursor-pointer"
+                >
+                  {isSelected && (
+                    <circle
+                      cx={m.x}
+                      cy={m.y}
+                      r="13"
+                      fill="#529984"
+                      opacity="0.28"
+                      className="animate-ping"
+                    />
+                  )}
+                  <circle
+                    cx={m.x}
+                    cy={m.y}
+                    r={isSelected ? 6 : 4}
+                    fill={isSelected ? '#529984' : isPast ? '#c8a265' : '#374151'}
+                    stroke="#0f1115"
+                    strokeWidth="1.5"
+                  />
+                </g>
+              );
+            })}
+          </svg>
+
+          <div className="flex items-center justify-between border-t border-[#252932] bg-[#0f1115]/95 px-3 py-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#a7d7c5]">
+              <MapPin className="h-3.5 w-3.5 text-[#529984]" />
+              <span>{current.placeName}</span>
+            </span>
+            <span className="font-semibold text-[#c8a265]">{current.yearLabel}</span>
+          </div>
         </div>
-      </section>
+
+        {/* Year Scrubber Pills */}
+        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+          {SEERAH_TIMELINE.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setIsPlaying(false);
+                setActiveIndex(idx);
+              }}
+              className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                idx === activeIndex
+                  ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5] font-semibold'
+                  : 'border-[#252932] bg-[#0f1115] text-[#9ca3af] hover:text-[#f3f0e8]'
+              }`}
+            >
+              {item.yearLabel}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Selected Milestone Narrative Card */}
+      <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252932] pb-2.5">
+          <span className="text-xs font-semibold text-[#c8a265]">{current.hijriEra}</span>
+          <span className="rounded-md border border-[#252932] bg-[#0f1115] px-2 py-0.5 text-[11px] font-medium text-[#a7d7c5]">
+            {current.ageLabel}
+          </span>
+        </div>
+
+        <h3 className="mt-3 font-serif text-base font-bold text-[#f3f0e8]">{current.title}</h3>
+        <p className="mt-2 text-xs leading-relaxed text-[#d6d3cb]">{current.summary}</p>
+
+        <div className="mt-3 rounded-lg border border-[#3d7a68]/40 bg-[#0f1115] p-3 text-xs text-[#a7d7c5]">
+          <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#529984]">
+            <Sparkles className="h-3 w-3" /> Prophetic Wisdom
+          </div>
+          <p>{current.keyLesson}</p>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between border-t border-[#252932] pt-3">
+          <button
+            type="button"
+            disabled={activeIndex === 0}
+            onClick={() => {
+              setIsPlaying(false);
+              setActiveIndex((i) => Math.max(0, i - 1));
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#252932] bg-[#0f1115] px-3 py-1.5 text-xs font-medium text-[#d6d3cb] disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" /> Previous Year
+          </button>
+
+          <span className="inline-flex items-center gap-1 text-[11px] text-[#9ca3af]">
+            <Compass className="h-3.5 w-3.5 text-[#529984]" />
+            Stage {activeIndex + 1} of {SEERAH_TIMELINE.length}
+          </span>
+
+          <button
+            type="button"
+            disabled={activeIndex === SEERAH_TIMELINE.length - 1}
+            onClick={() => {
+              setIsPlaying(false);
+              setActiveIndex((i) => Math.min(SEERAH_TIMELINE.length - 1, i + 1));
+            }}
+            className="inline-flex items-center gap-1 rounded-lg bg-[#3d7a68] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+          >
+            Next Year <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
