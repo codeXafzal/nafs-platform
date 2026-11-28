@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   BellRing,
+  BookMarked,
   BookOpen,
   Camera,
   Check,
@@ -48,9 +49,11 @@ import { MasjidScannerModal } from '@/components/MasjidScannerModal';
 import { PrayerTimingsHero } from '@/components/PrayerTimingsHero';
 import { SeerahBiographyView } from '@/components/SeerahBiographyView';
 import { QuranView } from '@/components/QuranView';
+import { HadithLibraryView } from '@/components/HadithLibraryView';
+import { GuideAction, TopNavDrawerAndGuide } from '@/components/TopNavDrawerAndGuide';
 import { DhikrQiblaView } from '@/components/DhikrQiblaView';
 
-type TabId = 'salah' | 'seerah' | 'quran' | 'dhikr';
+type TabId = 'salah' | 'quran' | 'hadith' | 'seerah' | 'dhikr';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -59,6 +62,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 export default function NafsApp() {
   const [activeTab, setActiveTab] = useState<TabId>('salah');
+  const [quranNavState, setQuranNavState] = useState<{ surah?: number; mode?: 'map' | 'reader' | 'study' }>({});
+  const [hadithNavState, setHadithNavState] = useState<{ book?: string; num?: number }>({});
   const [selectedDate, setSelectedDate] = useState<string>(getTodayISO());
 
   // Real-Time Location State
@@ -496,6 +501,19 @@ export default function NafsApp() {
 
   return (
     <div className="mx-auto min-h-screen max-w-lg px-4 pb-24 pt-4">
+      <TopNavDrawerAndGuide
+        activeTab={activeTab}
+        onNavigate={(action: GuideAction) => {
+          setActiveTab(action.tab);
+          if (action.tab === 'quran') {
+            setQuranNavState({ surah: action.surahId, mode: action.quranMode });
+          }
+          if (action.tab === 'hadith') {
+            setHadithNavState({ book: action.hadithBook, num: action.hadithNum });
+          }
+        }}
+      />
+
       {/* Editorial Top Header */}
       <header className="mb-4 flex items-center justify-between border-b border-[#252932] pb-3">
         <div className="min-w-0">
@@ -999,21 +1017,25 @@ export default function NafsApp() {
       {/* TAB 2: SEERAH & KHULAFA */}
       {activeTab === 'seerah' && <SeerahBiographyView />}
 
-      {/* TAB 3: AL-QURAN */}
-      {activeTab === 'quran' && <QuranView />}
+      {/* TAB 3: AL-QURAN & STUDY CENTRE */}
+      {activeTab === 'quran' && <QuranView initialSurah={quranNavState.surah} initialMode={quranNavState.mode} />}
+
+      {/* TAB 3B: FREE HADITH LIBRARY */}
+      {activeTab === 'hadith' && <HadithLibraryView initialBook={hadithNavState.book} initialNum={hadithNavState.num} />}
 
       {/* TAB 4: DHIKR & QIBLA */}
       {activeTab === 'dhikr' && <DhikrQiblaView coords={{ lat: liveLoc.lat, lng: liveLoc.lng }} />}
 
       {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#252932] bg-[#0f1115]">
-        <div className="mx-auto grid max-w-lg grid-cols-4 py-2">
+        <div className="mx-auto grid max-w-lg grid-cols-5 py-2">
           {(
             [
-              { id: 'salah', label: 'Salah Chart', Icon: Landmark },
-              { id: 'seerah', label: 'Seerah ﷺ', Icon: ScrollText },
+              { id: 'salah', label: 'Salah', Icon: Landmark },
               { id: 'quran', label: 'Al-Quran', Icon: BookOpen },
-              { id: 'dhikr', label: 'Dhikr & Qibla', Icon: Compass },
+              { id: 'hadith', label: 'Hadith', Icon: BookMarked },
+              { id: 'seerah', label: 'Seerah ﷺ', Icon: ScrollText },
+              { id: 'dhikr', label: 'Qibla', Icon: Compass },
             ] as const
           ).map(({ id, label, Icon }) => (
             <button
