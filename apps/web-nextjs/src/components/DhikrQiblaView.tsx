@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Compass, Droplets, RotateCcw, Sparkles, Sprout, Trees } from 'lucide-react';
+import { Compass, Droplets, Heart, RotateCcw, Sparkles, Sprout, Trees } from 'lucide-react';
 import { calculateQiblaBearing } from '@/lib/islamic-core';
 
 interface Props {
@@ -14,8 +14,7 @@ interface DhikrPreset {
   transliteration: string;
   meaning: string;
   target: number;
-  pointsPerTap: number;
-  gardenPrompt: string;
+  mercyReflection: string;
 }
 
 const DHIKR_PRESETS: DhikrPreset[] = [
@@ -25,8 +24,7 @@ const DHIKR_PRESETS: DhikrPreset[] = [
     transliteration: 'SubhanAllah',
     meaning: 'Glory be to Allah',
     target: 33,
-    pointsPerTap: 10,
-    gardenPrompt: 'Every SubhanAllah plants a seed of light in your garden.',
+    mercyReflection: 'Sincere glorification of Allah — planting seeds of good deeds and hoping for His Mercy.',
   },
   {
     id: 'alhamdulillah',
@@ -34,8 +32,7 @@ const DHIKR_PRESETS: DhikrPreset[] = [
     transliteration: 'Alhamdulillah',
     meaning: 'All praise is due to Allah',
     target: 33,
-    pointsPerTap: 10,
-    gardenPrompt: 'Gratitude waters your sapling and fills the scales of good deeds.',
+    mercyReflection: 'Gratitude to Allah SWT nurtures good deeds and invites His abundant Rahmah.',
   },
   {
     id: 'allahuakbar',
@@ -43,8 +40,7 @@ const DHIKR_PRESETS: DhikrPreset[] = [
     transliteration: 'Allahu Akbar',
     meaning: 'Allah is the Greatest',
     target: 34,
-    pointsPerTap: 10,
-    gardenPrompt: 'Magnifying Allah strengthens the roots and branches of your tree.',
+    mercyReflection: 'Magnifying Allah SWT humbles the heart and strengthens devotion.',
   },
   {
     id: 'istighfar',
@@ -52,8 +48,7 @@ const DHIKR_PRESETS: DhikrPreset[] = [
     transliteration: 'Astaghfirullah',
     meaning: 'I seek forgiveness from Allah',
     target: 100,
-    pointsPerTap: 12,
-    gardenPrompt: 'Istighfar brings refreshing rain to clear wilted leaves and bring barakah.',
+    mercyReflection: 'Seeking forgiveness opens the doors of Allah SWT’s vast Mercy and forgiveness.',
   },
   {
     id: 'durood',
@@ -61,24 +56,23 @@ const DHIKR_PRESETS: DhikrPreset[] = [
     transliteration: 'Allahumma salli ‘ala Muhammad',
     meaning: 'O Allah, send blessings upon Muhammad ﷺ',
     target: 100,
-    pointsPerTap: 15,
-    gardenPrompt: 'Sending salawat makes your garden blossom with fragrant flowers.',
+    mercyReflection: 'Sending salawat upon the Prophet ﷺ brings tenfold Mercy from Allah SWT.',
   },
 ];
 
 export function DhikrQiblaView({ coords }: Props) {
   const [selectedPreset, setSelectedPreset] = useState<DhikrPreset>(DHIKR_PRESETS[0]);
   const [sessionCount, setSessionCount] = useState<number>(0);
-  const [deedPoints, setDeedPoints] = useState<number>(0);
-  const [orchardTrees, setOrchardTrees] = useState<number>(0);
+  const [cycleCount, setCycleCount] = useState<number>(0);
+  const [groveTrees, setGroveTrees] = useState<number>(0);
   const [waterSplash, setWaterSplash] = useState<boolean>(false);
   const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
 
   useEffect(() => {
-    const savedPoints = Number(localStorage.getItem('nafs_deed_points') || '0');
+    const savedCycle = Number(localStorage.getItem('nafs_dhikr_cycle') || '0');
     const savedTrees = Number(localStorage.getItem('nafs_orchard_trees') || '0');
-    setDeedPoints(savedPoints);
-    setOrchardTrees(savedTrees);
+    setCycleCount(savedCycle);
+    setGroveTrees(savedTrees);
 
     const handleOrientation = (e: DeviceOrientationEvent) => {
       const ev = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
@@ -93,24 +87,25 @@ export function DhikrQiblaView({ coords }: Props) {
     return () => window.removeEventListener('deviceorientation', handleOrientation);
   }, []);
 
-  const handleWaterGardenTap = () => {
+  const handleDhikrTap = () => {
     const nextSession = sessionCount + 1;
-    let nextPoints = deedPoints + selectedPreset.pointsPerTap;
-    let nextTrees = orchardTrees;
+    let nextCycle = cycleCount + 1;
+    let nextTrees = groveTrees;
 
-    if (nextPoints >= 500) {
+    // 100 sincere remembrances nurture a full tree in the garden
+    if (nextCycle >= 100) {
       nextTrees += 1;
-      nextPoints -= 500;
-      setOrchardTrees(nextTrees);
+      nextCycle = 0;
+      setGroveTrees(nextTrees);
       localStorage.setItem('nafs_orchard_trees', String(nextTrees));
     }
 
     setSessionCount(nextSession);
-    setDeedPoints(nextPoints);
-    localStorage.setItem('nafs_deed_points', String(nextPoints));
+    setCycleCount(nextCycle);
+    localStorage.setItem('nafs_dhikr_cycle', String(nextCycle));
 
     setWaterSplash(true);
-    setTimeout(() => setWaterSplash(false), 380);
+    setTimeout(() => setWaterSplash(false), 420);
 
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       navigator.vibrate(25);
@@ -118,47 +113,51 @@ export function DhikrQiblaView({ coords }: Props) {
   };
 
   const growthStage =
-    deedPoints < 60
+    cycleCount < 15
       ? { level: 1, name: 'Seedling in Soil' }
-      : deedPoints < 160
+      : cycleCount < 35
       ? { level: 2, name: 'Fresh Green Sprout' }
-      : deedPoints < 300
+      : cycleCount < 60
       ? { level: 3, name: 'Growing Sapling' }
-      : deedPoints < 420
+      : cycleCount < 85
       ? { level: 4, name: 'Blossoming Shrub' }
-      : { level: 5, name: 'Fruit-Bearing Tree' };
+      : { level: 5, name: 'Flourishing Tree' };
 
-  const progressPct = Math.min(100, Math.round((deedPoints / 500) * 100));
+  const progressPct = Math.min(100, cycleCount);
   const qiblaBearing = Math.round(calculateQiblaBearing(coords.lat, coords.lng));
   const needleRotation = deviceHeading !== null ? qiblaBearing - deviceHeading : qiblaBearing;
 
   return (
     <div className="space-y-4">
+      {/* 1. TASBIH — SEEKING ALLAH'S MERCY & GOOD DEEDS */}
       <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#529984]">
-              Tasbih • Garden of Deeds
+              Tasbih • Good Deeds & Allah's Mercy
             </span>
             <h2 className="font-serif text-lg font-bold text-[#f3f0e8]">{growthStage.name}</h2>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[#3d7a68]/60 bg-[#1e2c29] px-2.5 py-1 text-xs font-semibold text-[#a7d7c5]">
-              <Trees className="h-3.5 w-3.5 text-[#529984]" />
-              <span>{orchardTrees} Trees</span>
-            </span>
-            <span className="rounded-lg border border-[#c8a265]/40 bg-[#1f1c16] px-2.5 py-1 text-xs font-bold text-[#c8a265] tabular-nums">
-              {deedPoints} pts
+            {groveTrees > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[#3d7a68]/60 bg-[#1e2c29] px-2.5 py-1 text-xs font-semibold text-[#a7d7c5]">
+                <Trees className="h-3.5 w-3.5 text-[#529984]" />
+                <span>{groveTrees} {groveTrees === 1 ? 'Tree' : 'Trees'}</span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[#c8a265]/40 bg-[#1f1c16] px-2.5 py-1 text-[11px] font-medium text-[#e5dec9]">
+              <Heart className="h-3 w-3 text-[#c8a265]" />
+              <span>Seeking Rahmah</span>
             </span>
           </div>
         </div>
 
         {/* Animated Growing Plant SVG */}
-        <div className="relative mt-3 flex flex-col items-center justify-center overflow-hidden rounded-xl border border-[#252932] bg-gradient-to-b from-[#0f141c] to-[#131b18] pt-4 pb-2">
+        <div className="relative mt-3 flex flex-col items-center justify-center overflow-hidden rounded-xl border border-[#252932] bg-gradient-to-b from-[#0f141c] to-[#131b18] pt-4 pb-2.5">
           {waterSplash && (
-            <div className="absolute top-3 right-4 inline-flex items-center gap-1 rounded-full bg-[#3d7a68]/30 px-2.5 py-0.5 text-[11px] font-semibold text-[#a7d7c5] animate-bounce">
-              <Droplets className="h-3 w-3" /> +{selectedPreset.pointsPerTap} Watered
+            <div className="absolute top-3 right-4 inline-flex items-center gap-1 rounded-full bg-[#3d7a68]/30 px-2.5 py-0.5 text-[11px] font-medium text-[#a7d7c5] animate-bounce">
+              <Droplets className="h-3 w-3" /> Ya Allah, grant Rahmah
             </div>
           )}
 
@@ -224,8 +223,8 @@ export function DhikrQiblaView({ coords }: Props) {
 
           <div className="w-full px-4 pt-1">
             <div className="mb-1 flex justify-between text-[10px] text-[#9ca3af]">
-              <span>Next Orchard Tree Growth</span>
-              <span className="tabular-nums">{deedPoints} / 500 pts</span>
+              <span>Nurtured with Sincere Remembrance</span>
+              <span className="tabular-nums">{cycleCount} / 100 Adhkar</span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0f1115]">
               <div
@@ -236,6 +235,7 @@ export function DhikrQiblaView({ coords }: Props) {
           </div>
         </div>
 
+        {/* Dhikr Selector Pills */}
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
           {DHIKR_PRESETS.map((preset) => (
             <button
@@ -256,6 +256,7 @@ export function DhikrQiblaView({ coords }: Props) {
           ))}
         </div>
 
+        {/* Active Dhikr Display & Tap Button */}
         <div className="mt-3 rounded-xl border border-[#252932] bg-[#0f1115] p-4 text-center">
           <div className="text-2xl font-bold text-[#f3f0e8]">{selectedPreset.arabic}</div>
           <div className="mt-1 text-sm font-semibold text-[#c8a265]">{selectedPreset.transliteration}</div>
@@ -263,7 +264,7 @@ export function DhikrQiblaView({ coords }: Props) {
 
           <button
             type="button"
-            onClick={handleWaterGardenTap}
+            onClick={handleDhikrTap}
             className="mt-4 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-[#529984] bg-[#1e2c29] py-5 text-[#f3f0e8] active:scale-[0.99]"
           >
             <span className="font-serif text-3xl font-bold tabular-nums">
@@ -271,14 +272,14 @@ export function DhikrQiblaView({ coords }: Props) {
             </span>
             <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#a7d7c5]">
               <Sprout className="h-4 w-4 text-[#529984]" />
-              <span>Tap to Recite & Water Plant (+{selectedPreset.pointsPerTap} pts)</span>
+              <span>Recite for Good Deeds & Allah's Mercy</span>
             </span>
           </button>
 
           <div className="mt-3 flex items-center justify-between text-[11px] text-[#9ca3af]">
             <span className="inline-flex items-center gap-1 text-left">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#c8a265]" />
-              <span>{selectedPreset.gardenPrompt}</span>
+              <span>{selectedPreset.mercyReflection}</span>
             </span>
             <button
               type="button"
@@ -291,7 +292,7 @@ export function DhikrQiblaView({ coords }: Props) {
         </div>
       </div>
 
-      {/* Qibla Compass */}
+      {/* 2. QIBLA COMPASS */}
       <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
         <div className="flex items-center justify-between">
           <div>

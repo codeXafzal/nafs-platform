@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Award, BarChart3, CheckCircle2, Flame, Users } from 'lucide-react';
 import { getDeviceId, getLast7Days, PRAYERS, SalahLogRecord } from '@/lib/islamic-core';
 
@@ -9,12 +9,18 @@ interface Props {
 }
 
 export function SalahDashboardView({ weekLogs }: Props) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const stats = useMemo(() => {
-    const ownerId = typeof window !== 'undefined' ? getDeviceId() : 'server';
+    const ownerId = mounted ? getDeviceId() : 'server';
     const last7 = getLast7Days();
 
     const allDaysLogs: Record<string, Record<string, SalahLogRecord>> = { ...weekLogs };
-    if (typeof window !== 'undefined') {
+    if (mounted) {
       for (let i = 0; i < 30; i++) {
         const d = new Date();
         d.setDate(d.getDate() - i);
@@ -106,7 +112,7 @@ export function SalahDashboardView({ weekLogs }: Props) {
       moakkedaPct,
       perPrayer7d,
     };
-  }, [weekLogs]);
+  }, [weekLogs, mounted]);
 
   return (
     <div className="rounded-xl border border-[#252932] bg-[#161920] p-4 space-y-4">
