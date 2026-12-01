@@ -2,20 +2,148 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --bg-primary: #0f1115;
-  --bg-card: #161920;
-  --border-subtle: #252932;
-  --text-primary: #f3f0e8;
-  --text-secondary: #9ca3af;
-  --accent-emerald: #529984;
-  --accent-gold: #c8a265;
+:root,
+[data-theme="forest-signature"] {
+  --bg-deep: #0A1914;
+  --bg-primary: #102A22;
+  --bg-card: #143329;
+  --bg-surface-alt: #1C4032;
+  --bg-warm-tint: #1F2E26;
+  --border-subtle: rgba(183, 201, 187, 0.14);
+  --glass-bg: rgba(255, 255, 255, 0.06);
+  --glass-bg-elevated: rgba(20, 51, 41, 0.82);
+  --glass-fallback: #132E25;
+  --glass-highlight: rgba(255, 255, 255, 0.11);
+  --text-primary: #FFFFFF;
+  --text-secondary: #9BAEA2;
+  --text-body: #E2ECE6;
+  --accent-primary: #B7C9BB;
+  --accent-strong: #1C4032;
+  --accent-soft-text: #D7E5DC;
+  --accent-gold: #D6B77A;
+  --btn-on-accent: #FFFFFF;
+  --ambient-glow:
+    radial-gradient(circle at 20% 0%, rgba(28, 64, 50, 0.65), transparent 55%),
+    radial-gradient(circle at 85% 15%, rgba(214, 183, 122, 0.08), transparent 45%);
+}
+
+[data-theme="ivory-light"] {
+  --bg-deep: #EAE3D2;
+  --bg-primary: #F4F0E6;
+  --bg-card: #FCF9F2;
+  --bg-surface-alt: #E7E0CF;
+  --bg-warm-tint: #EFE6D1;
+  --border-subtle: rgba(16, 42, 34, 0.12);
+  --glass-bg: rgba(252, 249, 242, 0.78);
+  --glass-bg-elevated: rgba(252, 249, 242, 0.92);
+  --glass-fallback: #FCF9F2;
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --text-primary: #102A22;
+  --text-secondary: #4E665C;
+  --text-body: #1E3B31;
+  --accent-primary: #1C4032;
+  --accent-strong: #102A22;
+  --accent-soft-text: #102A22;
+  --accent-gold: #9A742E;
+  --btn-on-accent: #F4F0E6;
+  --ambient-glow:
+    radial-gradient(circle at 18% 0%, rgba(214, 183, 122, 0.14), transparent 52%);
+}
+
+[data-theme="vintage-sepia"] {
+  --bg-deep: #E5D9C0;
+  --bg-primary: #EFE5D1;
+  --bg-card: #F7EFE0;
+  --bg-surface-alt: #E4D6BA;
+  --bg-warm-tint: #EAE0CA;
+  --border-subtle: rgba(43, 33, 22, 0.14);
+  --glass-bg: rgba(247, 239, 224, 0.8);
+  --glass-bg-elevated: rgba(247, 239, 224, 0.94);
+  --glass-fallback: #F7EFE0;
+  --glass-highlight: rgba(255, 252, 245, 0.85);
+  --text-primary: #241B12;
+  --text-secondary: #5E4E3B;
+  --text-body: #36291B;
+  --accent-primary: #1C4032;
+  --accent-strong: #102A22;
+  --accent-soft-text: #102A22;
+  --accent-gold: #8F6822;
+  --btn-on-accent: #F7EFE0;
+  --ambient-glow: none;
+}
+
+[data-theme="midnight-blue"] {
+  --bg-deep: #060914;
+  --bg-primary: #0A1022;
+  --bg-card: #101830;
+  --bg-surface-alt: #182547;
+  --bg-warm-tint: #1B213A;
+  --border-subtle: rgba(183, 201, 187, 0.14);
+  --glass-bg: rgba(255, 255, 255, 0.06);
+  --glass-bg-elevated: rgba(16, 24, 48, 0.86);
+  --glass-fallback: #101830;
+  --glass-highlight: rgba(255, 255, 255, 0.09);
+  --text-primary: #F4F0E6;
+  --text-secondary: #9BAEA2;
+  --text-body: #DCE4EE;
+  --accent-primary: #93C5FD;
+  --accent-strong: #1D4ED8;
+  --accent-soft-text: #DBEAFE;
+  --accent-gold: #D6B77A;
+  --btn-on-accent: #FFFFFF;
+  --ambient-glow: radial-gradient(circle at 20% 0%, rgba(29, 78, 216, 0.16), transparent 55%);
+}
+
+[data-theme="oled-black"] {
+  --bg-deep: #000000;
+  --bg-primary: #000000;
+  --bg-card: #0A0D0C;
+  --bg-surface-alt: #12241E;
+  --bg-warm-tint: #17140D;
+  --border-subtle: rgba(255, 255, 255, 0.15);
+  --glass-bg: rgba(255, 255, 255, 0.05);
+  --glass-bg-elevated: rgba(10, 13, 12, 0.92);
+  --glass-fallback: #0A0D0C;
+  --glass-highlight: rgba(255, 255, 255, 0.1);
+  --text-primary: #FFFFFF;
+  --text-secondary: #9BAEA2;
+  --text-body: #E5E7EB;
+  --accent-primary: #B7C9BB;
+  --accent-strong: #1C4032;
+  --accent-soft-text: #FFFFFF;
+  --accent-gold: #D6B77A;
+  --btn-on-accent: #FFFFFF;
+  --ambient-glow: none;
+}
+
+[data-theme="elder-contrast"] {
+  --bg-deep: #000000;
+  --bg-primary: #000000;
+  --bg-card: #08120E;
+  --bg-surface-alt: #102A22;
+  --bg-warm-tint: #211B0C;
+  --border-subtle: rgba(214, 183, 122, 0.55);
+  --glass-bg: #08120E;
+  --glass-bg-elevated: #08120E;
+  --glass-fallback: #08120E;
+  --glass-highlight: rgba(255, 255, 255, 0.18);
+  --text-primary: #FFFFFF;
+  --text-secondary: #E2ECE6;
+  --text-body: #FFFFFF;
+  --accent-primary: #D6B77A;
+  --accent-strong: #1C4032;
+  --accent-soft-text: #FFFFFF;
+  --accent-gold: #FDE047;
+  --btn-on-accent: #FFFFFF;
+  --ambient-glow: none;
 }
 
 html {
   font-size: 16px;
-  background-color: var(--bg-primary);
+  background-color: var(--bg-deep);
   color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 html.text-scale-lg {
@@ -26,24 +154,199 @@ html.text-scale-xl {
   font-size: 20px;
 }
 
-html.high-contrast {
-  --bg-primary: #050608;
-  --bg-card: #11141b;
-  --border-subtle: #4b5563;
-  --text-primary: #ffffff;
-  --text-secondary: #e5e7eb;
+body {
+  background-color: var(--bg-deep);
+  background-image: var(--ambient-glow);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
 }
 
-body {
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
+.font-serif {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.arabic-ui {
+  font-family: var(--font-arabic-ui), serif;
 }
 
 .arabic-script {
   direction: rtl;
   text-align: right;
-  line-height: 2.15;
-  font-family: 'Amiri', 'Traditional Arabic', 'Scheherazade New', serif;
+  line-height: 2.3;
+  font-family: var(--font-quran), 'Amiri', 'Traditional Arabic', serif;
+}
+
+/* ============================================================================
+   7 DISCIPLINED GLASSMORPHISM SURFACES (With Solid Low-End Mobile Fallbacks)
+   ============================================================================ */
+
+/* 1. Navigation Glass */
+.glass-nav {
+  background-color: var(--glass-fallback);
+  border-color: var(--border-subtle);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass-nav {
+    background: var(--glass-bg-elevated);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+  }
+}
+
+/* 2. Floating Nafs Centre Button */
+.glass-nafs-orb {
+  background: linear-gradient(145deg, #1C4032 0%, #102A22 100%);
+  border: 1.5px solid rgba(214, 183, 122, 0.55);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+[data-theme="ivory-light"] .glass-nafs-orb,
+[data-theme="vintage-sepia"] .glass-nafs-orb {
+  background: linear-gradient(145deg, #1C4032 0%, #102A22 100%);
+  border: 1.5px solid #D6B77A;
+}
+
+/* 3. Prayer Reminder Surface */
+.glass-reminder {
+  background-color: var(--glass-fallback);
+  border: 1px solid rgba(214, 183, 122, 0.35);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass-reminder {
+    background: linear-gradient(135deg, rgba(28, 64, 50, 0.55), rgba(214, 183, 122, 0.08));
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+  }
+  [data-theme="ivory-light"] .glass-reminder,
+  [data-theme="vintage-sepia"] .glass-reminder {
+    background: linear-gradient(135deg, rgba(252, 249, 242, 0.9), rgba(214, 183, 122, 0.14));
+  }
+}
+
+/* 4. Bottom Sheet */
+.glass-sheet {
+  background-color: var(--glass-fallback);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.32);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass-sheet {
+    background: var(--glass-bg-elevated);
+    backdrop-filter: blur(26px) saturate(145%);
+    -webkit-backdrop-filter: blur(26px) saturate(145%);
+  }
+}
+
+/* 5. Contextual Action Panel */
+.glass-action {
+  background-color: var(--glass-fallback);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass-action {
+    background: var(--glass-bg);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+  }
+}
+
+/* 6. Modal Surface */
+.glass-modal {
+  background-color: var(--glass-fallback);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass-modal {
+    background: var(--glass-bg-elevated);
+    backdrop-filter: blur(28px) saturate(145%);
+    -webkit-backdrop-filter: blur(28px) saturate(145%);
+  }
+}
+
+/* 7. Floating Quran Quick-Access Control */
+.glass-quran-pill {
+  background-color: var(--glass-fallback);
+  border: 1px solid rgba(214, 183, 122, 0.32);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .glass-quran-pill {
+    background: var(--glass-bg-elevated);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  }
+}
+
+/* Adaptive Surface & Token Mapping Across All Existing Modules */
+.bg-\[\#0f1115\],
+.bg-\[\#0f1115\]\/50,
+.bg-\[\#0f1115\]\/70,
+.bg-\[\#0f1115\]\/95 {
+  background-color: var(--bg-deep) !important;
+}
+.bg-\[\#161920\],
+.glass-card {
+  background-color: var(--bg-card) !important;
+}
+.bg-\[\#1e2c29\],
+.bg-\[\#1e2c29\]\/60,
+.bg-\[\#1e2c29\]\/70,
+.bg-\[\#1a2224\] {
+  background-color: var(--bg-surface-alt) !important;
+}
+.bg-\[\#1f1c16\] {
+  background-color: var(--bg-warm-tint) !important;
+}
+.bg-\[\#3d7a68\] {
+  background-color: var(--accent-strong) !important;
+  color: var(--btn-on-accent) !important;
+  border: 1px solid rgba(214, 183, 122, 0.28);
+}
+.border-\[\#252932\],
+.border-\[\#252932\]\/60,
+.border-\[\#252932\]\/70,
+.border-\[\#252932\]\/80,
+.divide-\[\#252932\] > :not([hidden]) ~ :not([hidden]),
+.divide-\[\#252932\]\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-subtle) !important;
+}
+.border-\[\#529984\],
+.border-\[\#3d7a68\],
+.border-\[\#3d7a68\]\/40,
+.border-\[\#3d7a68\]\/50,
+.border-\[\#3d7a68\]\/60 {
+  border-color: var(--accent-primary) !important;
+}
+.text-\[\#f3f0e8\] {
+  color: var(--text-primary) !important;
+}
+.text-\[\#9ca3af\] {
+  color: var(--text-secondary) !important;
+}
+.text-\[\#d6d3cb\],
+.text-\[\#d1d5db\],
+.text-\[\#e5dec9\] {
+  color: var(--text-body) !important;
+}
+.text-\[\#529984\] {
+  color: var(--accent-primary) !important;
+}
+.text-\[\#a7d7c5\] {
+  color: var(--accent-soft-text) !important;
+}
+.text-\[\#c8a265\] {
+  color: var(--accent-gold) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

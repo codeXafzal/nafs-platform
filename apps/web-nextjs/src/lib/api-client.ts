@@ -23,9 +23,7 @@ export async function apiDiscoverLocationAndMasjids(
 ): Promise<DiscoveredLocationResponse> {
   try {
     const res = await fetch(`/api/location/discover?lat=${lat}&lng=${lng}&radius=${radius}`);
-    if (res.ok) {
-      return await res.json();
-    }
+    if (res.ok) return await res.json();
   } catch {}
   return {
     locationLabel: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
@@ -45,43 +43,27 @@ export async function apiGetLocationWaqt(
   const schoolCode = school === 'HANAFI' ? '1' : '0';
   const dateStr = new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
 
-  let rawJson: {
-    data?: {
-      timings?: LocationWaqt['timings'];
-      meta?: { timezone?: string; method?: { name?: string } };
-    };
-  } | null = null;
-
   try {
-    const query = cityAddress
-      ? `address=${encodeURIComponent(cityAddress)}&school=${schoolCode}&method=${methodId}`
-      : `lat=${lat}&lng=${lng}&school=${schoolCode}&method=${methodId}`;
-    const res = await fetch(`${GO_API}/api/v1/waqt?${query}`);
-    if (res.ok) rawJson = await res.json();
+    const directUrl = cityAddress
+      ? `https://api.aladhan.com/v1/timingsByAddress/${dateStr}?address=${encodeURIComponent(cityAddress)}&school=${schoolCode}&method=${methodId}`
+      : `https://api.aladhan.com/v1/timings/${dateStr}?latitude=${lat}&longitude=${lng}&school=${schoolCode}&method=${methodId}`;
+    const res = await fetch(directUrl);
+    if (res.ok) {
+      const rawJson = await res.json();
+      if (rawJson?.data?.timings) {
+        const tz = rawJson.data.meta?.timezone || 'Local Time';
+        const cleanCity = cityAddress || tz.split('/').pop()?.replace(/_/g, ' ') || 'Current GPS Location';
+        return {
+          locationLabel: cleanCity,
+          timezone: tz,
+          methodName: rawJson.data.meta?.method?.name || 'Islamic University, Karachi',
+          school,
+          timings: rawJson.data.timings,
+        };
+      }
+    }
   } catch {}
-
-  if (!rawJson?.data?.timings) {
-    try {
-      const directUrl = cityAddress
-        ? `https://api.aladhan.com/v1/timingsByAddress/${dateStr}?address=${encodeURIComponent(cityAddress)}&school=${schoolCode}&method=${methodId}`
-        : `https://api.aladhan.com/v1/timings/${dateStr}?latitude=${lat}&longitude=${lng}&school=${schoolCode}&method=${methodId}`;
-      const fallback = await fetch(directUrl);
-      if (fallback.ok) rawJson = await fallback.json();
-    } catch {}
-  }
-
-  if (!rawJson?.data?.timings) return null;
-
-  const tz = rawJson.data.meta?.timezone || 'Local Time';
-  const cleanCity = cityAddress || tz.split('/').pop()?.replace(/_/g, ' ') || 'Current GPS Location';
-
-  return {
-    locationLabel: cleanCity,
-    timezone: tz,
-    methodName: rawJson.data.meta?.method?.name || 'Islamic University, Karachi',
-    school,
-    timings: rawJson.data.timings,
-  };
+  return null;
 }
 
 export async function apiGetNearbyMasjids(
@@ -96,21 +78,6 @@ export async function apiGetNearbyMasjids(
       distance_meters: Math.round(haversineKm(lat, lng, m.lat, m.lng) * 1000),
     })
   );
-
-  let backendMasjids: MasjidRecord[] = [];
-  try {
-    const res = await fetch(`${GO_API}/api/v1/masjids/nearby?lat=${lat}&lng=${lng}&radius=5000`);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        backendMasjids = data.map((m: MasjidRecord) => ({
-          ...m,
-          is_board_verified: true,
-          distance_meters: m.distance_meters ?? Math.round(haversineKm(lat, lng, m.lat, m.lng) * 1000),
-        }));
-      }
-    }
-  } catch {}
 
   const discovered = await apiDiscoverLocationAndMasjids(lat, lng, 3000);
   const osmMasjids: MasjidRecord[] = discovered.nearbyMasjids.map((osm) => ({
@@ -136,14 +103,10 @@ export async function apiGetNearbyMasjids(
   }));
 
   const mergedMap = new Map<string, MasjidRecord>();
-  for (const m of [...localSaved, ...backendMasjids]) {
-    mergedMap.set(m.name.toLowerCase(), m);
-  }
+  for (const m of localSaved) mergedMap.set(m.name.toLowerCase(), m);
   for (const osm of osmMasjids) {
     const key = osm.name.toLowerCase();
-    if (!mergedMap.has(key)) {
-      mergedMap.set(key, osm);
-    }
+    if (!mergedMap.has(key)) mergedMap.set(key, osm);
   }
 
   return Array.from(mergedMap.values()).sort(
@@ -159,7 +122,6 @@ export async function apiPublishMasjid(record: MasjidRecord): Promise<MasjidReco
     is_board_verified: true,
     distance_meters: 0,
   };
-
   const filtered = existing.filter((m) => m.name.toLowerCase() !== savedRecord.name.toLowerCase());
   localStorage.setItem('nafs_masjids', JSON.stringify([savedRecord, ...filtered]));
 
@@ -174,15 +136,6 @@ export async function apiPublishMasjid(record: MasjidRecord): Promise<MasjidReco
       if (created?.id) return { ...savedRecord, id: created.id };
     }
   } catch {}
-
-  try {
-    await fetch(`${GO_API}/api/v1/masjids`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(savedRecord),
-    });
-  } catch {}
-
   return savedRecord;
 }
 
@@ -200,25 +153,19 @@ export async function apiGetSalahLogs(ownerId: string, date: string): Promise<Re
         rows.forEach((r) => {
           localMap[r.prayer_name] = {
             ...r,
-            completed_units:
-              localUnits[r.prayer_name] ||
-              localMap[r.prayer_name]?.completed_units ||
-              r.completed_units ||
-              [],
+            completed_units: localUnits[r.prayer_name] || localMap[r.prayer_name]?.completed_units || r.completed_units || [],
           };
         });
         localStorage.setItem(key, JSON.stringify(localMap));
       }
     }
   } catch {}
-
   return localMap;
 }
 
 export async function apiSaveSalahLog(record: SalahLogRecord): Promise<void> {
   const key = `nafs_salah_${record.owner_id}_${record.prayer_date}`;
   const unitsKey = `nafs_units_${record.owner_id}_${record.prayer_date}`;
-
   const existing = JSON.parse(localStorage.getItem(key) || '{}');
   existing[record.prayer_name] = record;
   localStorage.setItem(key, JSON.stringify(existing));
@@ -238,36 +185,56 @@ export async function apiSaveSalahLog(record: SalahLogRecord): Promise<void> {
   } catch {}
 }
 
+// 100% Free Zero-Key AlQuran Cloud API (No API keys or OAuth needed)
+const FREE_TRANSLATION_EDITIONS = [
+  { id: 131, edition: 'en.sahih', name: 'Saheeh International', author_name: 'Saheeh International', language_name: 'english' },
+  { id: 20, edition: 'en.pickthall', name: 'Marmaduke Pickthall', author_name: 'Pickthall', language_name: 'english' },
+  { id: 22, edition: 'en.yusufali', name: 'Abdullah Yusuf Ali', author_name: 'Yusuf Ali', language_name: 'english' },
+  { id: 97, edition: 'ur.jalandhry', name: 'Fateh Muhammad Jalandhry', author_name: 'Jalandhry', language_name: 'urdu' },
+  { id: 122, edition: 'hi.hindi', name: 'Suhel Farooq Khan', author_name: 'Suhel Farooq Khan', language_name: 'hindi' },
+  { id: 161, edition: 'bn.bengali', name: 'Muhiuddin Khan', author_name: 'Muhiuddin Khan', language_name: 'bengali' },
+  { id: 133, edition: 'ta.tamil', name: 'Jan Turst Foundation', author_name: 'Jan Turst', language_name: 'tamil' },
+  { id: 80, edition: 'ml.abdulhameed', name: 'Abdul Hameed & Parappoor', author_name: 'Abdul Hameed', language_name: 'malayalam' },
+];
+
+const FREE_RECITER_EDITIONS: Record<number, string> = {
+  7: 'ar.alafasy',
+  2: 'ar.abdulbasitmurattal',
+  6: 'ar.husary',
+  9: 'ar.minshawi',
+};
+
 export async function apiGetQuranChapters() {
-  try {
-    const res = await fetch(`${GO_API}/api/v1/quran/chapters`);
-    if (res.ok) return res.json();
-  } catch {}
-  const fallback = await fetch('https://api.quran.com/api/v4/chapters?language=en');
-  return fallback.json();
+  const res = await fetch('https://api.alquran.cloud/v1/surah');
+  const json = await res.json();
+  const list = Array.isArray(json?.data) ? json.data : [];
+  return {
+    chapters: list.map((s: {
+      number: number;
+      englishName: string;
+      name: string;
+      numberOfAyahs: number;
+      revelationType: string;
+      englishNameTranslation: string;
+    }) => ({
+      id: s.number,
+      name_simple: s.englishName,
+      name_arabic: s.name,
+      verses_count: s.numberOfAyahs,
+      revelation_place: s.revelationType?.toLowerCase() === 'medinan' ? 'madinah' : 'makkah',
+      revelation_order: s.number,
+      translated_name: { name: s.englishNameTranslation },
+    })),
+  };
 }
 
 export async function apiGetQuranResources() {
-  try {
-    const res = await fetch(`${GO_API}/api/v1/quran/resources`);
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        translations: data?.translations?.translations || [],
-        tafsirs: data?.tafsirs?.tafsirs || [],
-      };
-    }
-  } catch {}
-
-  const [trRes, tfRes] = await Promise.all([
-    fetch('https://api.quran.com/api/v4/resources/translations?language=en'),
-    fetch('https://api.quran.com/api/v4/resources/tafsirs?language=en'),
-  ]);
-  const trJson = trRes.ok ? await trRes.json() : { translations: [] };
-  const tfJson = tfRes.ok ? await tfRes.json() : { tafsirs: [] };
   return {
-    translations: trJson.translations || [],
-    tafsirs: tfJson.tafsirs || [],
+    translations: FREE_TRANSLATION_EDITIONS,
+    tafsirs: [
+      { id: 169, name: 'Tafsir Al-Muyassar (Arabic)', author_name: 'King Fahd Complex', language_name: 'arabic' },
+      { id: 170, name: 'Tafheem-ul-Quran Notes', author_name: 'Abul Ala Maududi', language_name: 'english' },
+    ],
   };
 }
 
@@ -276,45 +243,48 @@ export async function apiGetSurahVerses(
   translationIds: number[] = [131],
   reciterId: number = 7
 ) {
-  const trParam = translationIds.length > 0 ? translationIds.join(',') : '131';
-  try {
-    const res = await fetch(
-      `${GO_API}/api/v1/quran/chapters/${chapterId}?translations=${trParam}&audio=${reciterId}`
-    );
-    if (res.ok) return res.json();
-  } catch {}
+  const audioEdition = FREE_RECITER_EDITIONS[reciterId] || 'ar.alafasy';
+  const trEditions = translationIds
+    .map((id) => FREE_TRANSLATION_EDITIONS.find((e) => e.id === id)?.edition || 'en.sahih')
+    .filter((v, i, arr) => arr.indexOf(v) === i);
 
-  const fallback = await fetch(
-    `https://api.quran.com/api/v4/verses/by_chapter/${chapterId}?language=en&words=true&word_fields=text_uthmani,text_indopak&translations=${trParam}&translation_fields=resource_name&audio=${reciterId}&fields=text_uthmani,text_indopak&per_page=300`
-  );
-  return fallback.json();
+  const editionsQuery = ['quran-uthmani', audioEdition, ...trEditions].join(',');
+  const res = await fetch(`https://api.alquran.cloud/v1/surah/${chapterId}/editions/${editionsQuery}`);
+  const json = await res.json();
+  const blocks = Array.isArray(json?.data) ? json.data : [];
+
+  const arabicBlock = blocks[0]?.ayahs || [];
+  const audioBlock = blocks[1]?.ayahs || [];
+  const translationBlocks = blocks.slice(2);
+
+  const verses = arabicBlock.map((ayah: { numberInSurah: number; text: string }, idx: number) => ({
+    verse_key: `${chapterId}:${ayah.numberInSurah}`,
+    text_uthmani: ayah.text,
+    text_indopak: ayah.text,
+    audio: audioBlock[idx]?.audio ? { url: audioBlock[idx].audio } : undefined,
+    translations: translationBlocks.map((tb: { edition?: { name?: string }; ayahs?: { text?: string }[] }, tIdx: number) => ({
+      resource_id: translationIds[tIdx] || 131,
+      resource_name: tb.edition?.name || 'Translation',
+      text: tb.ayahs?.[idx]?.text || '',
+    })),
+  }));
+
+  return { verses };
 }
 
 export async function apiGetAyahTafseer(verseKey: string, tafsirId: number = 169): Promise<string> {
+  const edition = tafsirId === 170 ? 'en.maududi' : 'ar.muyassar';
   try {
-    const res = await fetch(`${GO_API}/api/v1/quran/tafsir/${tafsirId}/${encodeURIComponent(verseKey)}`);
+    const res = await fetch(`https://api.alquran.cloud/v1/ayah/${encodeURIComponent(verseKey)}/${edition}`);
     if (res.ok) {
-      const data = await res.json();
-      if (data?.tafsir?.text) return data.tafsir.text;
+      const json = await res.json();
+      if (json?.data?.text) return `<p>${json.data.text}</p>`;
     }
   } catch {}
-
-  const fallback = await fetch(
-    `https://api.quran.com/api/v4/tafsirs/${tafsirId}/by_ayah/${encodeURIComponent(verseKey)}`
-  );
-  if (fallback.ok) {
-    const data = await fallback.json();
-    if (data?.tafsir?.text) return data.tafsir.text;
-  }
-  return 'Tafseer unavailable for this Ayah.';
+  return 'Tafseer commentary unavailable for this Ayah.';
 }
 
 export async function apiGetHadith(book: string, num: number) {
-  try {
-    const res = await fetch(`${GO_API}/api/v1/hadith/${book}/${num}`);
-    if (res.ok) return res.json();
-  } catch {}
-
   const [enRes, arRes] = await Promise.all([
     fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-${book}/${num}.min.json`),
     fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${book}/${num}.min.json`),

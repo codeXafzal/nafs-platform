@@ -2,16 +2,23 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BookOpen,
+  Bookmark,
+  BookmarkCheck,
+  Check,
   ChevronLeft,
+  ChevronRight,
+  Copy,
+  Eye,
+  EyeOff,
   GraduationCap,
   NotebookPen,
   Play,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Square,
-  Volume2,
-  X,
 } from 'lucide-react';
 import {
   apiGetAyahTafseer,
@@ -44,24 +51,19 @@ interface TafsirResource {
   language_name: string;
 }
 
-interface WordToken {
-  id: number;
-  position: number;
-  char_type_name: string;
-  text_uthmani: string;
-  text_indopak?: string;
-  audio_url?: string | null;
-  translation?: { text: string };
-  transliteration?: { text: string };
-}
-
 interface Verse {
   verse_key: string;
   text_uthmani: string;
   text_indopak?: string;
-  words?: WordToken[];
   translations?: { resource_id: number; resource_name?: string; text: string }[];
   audio?: { url: string };
+}
+
+interface SavedVerseBookmark {
+  verseKey: string;
+  surahName: string;
+  arabic: string;
+  translation: string;
 }
 
 interface QuranSearchHit {
@@ -73,6 +75,7 @@ interface QuranSearchHit {
 interface Props {
   initialSurah?: number;
   initialMode?: 'map' | 'reader' | 'study';
+  initialHifz?: boolean;
 }
 
 const RECITERS = [
@@ -82,30 +85,40 @@ const RECITERS = [
   { id: 9, name: 'Mohamed Siddiq Al-Minshawi' },
 ];
 
-export function QuranView({ initialSurah, initialMode }: Props) {
+// Verified starting Surah for each of the 30 Juz of the Holy Quran
+const JUZ_START_SURAH: number[] = [
+  1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 11, 12, 15, 17, 18, 21, 23, 25, 27, 29, 33, 36, 39, 41, 46, 51, 58, 67, 78,
+];
+
+export function QuranView({ initialSurah, initialMode, initialHifz = false }: Props) {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [translationsList, setTranslationsList] = useState<TranslationResource[]>([]);
   const [tafsirsList, setTafsirsList] = useState<TafsirResource[]>([]);
 
   const [viewMode, setViewMode] = useState<'map' | 'reader' | 'study'>(initialMode || 'map');
-  const [filterType, setFilterType] = useState<'all' | 'makkah' | 'madinah' | 'revelation'>('all');
+  const [directoryTab, setDirectoryTab] = useState<'surahs' | 'juz' | 'bookmarks'>('surahs');
+  const [filterType, setFilterType] = useState<'all' | 'makkah' | 'madinah'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Simple Reader Settings
+  // Human-First Reading & Hifz Controls
+  const [arabicFontPx, setArabicFontPx] = useState<number>(28);
+  const [translationFontPx, setTranslationFontPx] = useState<number>(15);
+  const [hifzMode, setHifzMode] = useState<boolean>(initialHifz);
+  const [revealedHifzKeys, setRevealedHifzKeys] = useState<Record<string, boolean>>({});
+  const [verseBookmarks, setVerseBookmarks] = useState<SavedVerseBookmark[]>([]);
+  const [readSurahs, setReadSurahs] = useState<number[]>([]);
+  const [copiedKey, setCopiedKey] = useState<string>('');
+
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [scriptStyle, setScriptStyle] = useState<'indopak' | 'uthmani'>('indopak');
-  const [wbwMode, setWbwMode] = useState<'tap' | 'interlinear'>('tap');
   const [selectedTranslations, setSelectedTranslations] = useState<number[]>([131]);
-  const [selectedTafsirId, setSelectedTafsirId] = useState<number>(169);
+  const [selectedTafsirId, setSelectedTafsirId] = useState<number>(170);
   const [reciterId, setReciterId] = useState<number>(7);
   const [langFilter, setLangFilter] = useState<string>('all');
 
   const [selectedSurah, setSelectedSurah] = useState<number>(initialSurah || 1);
   const [verses, setVerses] = useState<Verse[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selectedWordKey, setSelectedWordKey] = useState<string | null>(null);
 
-  // Study Centre State (114-Surah Keyword Search + Tafsir Explorer + Personal Study Notes)
   const [studyQuery, setStudyQuery] = useState('');
   const [studyResults, setStudyResults] = useState<QuranSearchHit[]>([]);
   const [searchingStudy, setSearchingStudy] = useState(false);
@@ -119,14 +132,20 @@ export function QuranView({ initialSurah, initialMode }: Props) {
 
   useEffect(() => {
     const savedSurah = Number(localStorage.getItem('nafs_last_surah') || '1');
+    const savedArSize = Number(localStorage.getItem('nafs_quran_ar_px') || '28');
+    const savedTrSize = Number(localStorage.getItem('nafs_quran_tr_px') || '15');
+    setArabicFontPx(savedArSize);
+    setTranslationFontPx(savedTrSize);
     if (!initialSurah) setSelectedSurah(savedSurah);
 
-    const savedNotes = localStorage.getItem('nafs_quran_study_notes');
-    if (savedNotes) {
-      try {
-        setStudyNotes(JSON.parse(savedNotes));
-      } catch {}
-    }
+    try {
+      const bm = JSON.parse(localStorage.getItem('nafs_verse_bookmarks') || '[]');
+      if (Array.isArray(bm)) setVerseBookmarks(bm);
+      const rs = JSON.parse(localStorage.getItem('nafs_read_surahs') || '[]');
+      if (Array.isArray(rs)) setReadSurahs(rs);
+      const sn = JSON.parse(localStorage.getItem('nafs_quran_study_notes') || '{}');
+      if (sn) setStudyNotes(sn);
+    } catch {}
 
     apiGetQuranChapters().then((data) => {
       if (data?.chapters) setChapters(data.chapters);
@@ -139,12 +158,13 @@ export function QuranView({ initialSurah, initialMode }: Props) {
   }, [initialSurah]);
 
   useEffect(() => {
+    setHifzMode(initialHifz);
     if (initialSurah && initialSurah >= 1 && initialSurah <= 114) {
       openSurahReader(initialSurah);
     } else if (initialMode) {
       setViewMode(initialMode);
     }
-  }, [initialSurah, initialMode]);
+  }, [initialSurah, initialMode, initialHifz]);
 
   const fetchSurahContent = (surahId: number, trIds: number[], rId: number) => {
     setLoading(true);
@@ -156,12 +176,49 @@ export function QuranView({ initialSurah, initialMode }: Props) {
   };
 
   const openSurahReader = (surahId: number) => {
-    setSelectedSurah(surahId);
+    const normalized = Math.min(114, Math.max(1, surahId));
+    setSelectedSurah(normalized);
     setViewMode('reader');
     setOpenTafseers({});
-    setSelectedWordKey(null);
-    localStorage.setItem('nafs_last_surah', String(surahId));
-    fetchSurahContent(surahId, selectedTranslations, reciterId);
+    setRevealedHifzKeys({});
+    localStorage.setItem('nafs_last_surah', String(normalized));
+
+    setReadSurahs((prev) => {
+      const next = prev.includes(normalized) ? prev : [...prev, normalized];
+      localStorage.setItem('nafs_read_surahs', JSON.stringify(next));
+      return next;
+    });
+
+    fetchSurahContent(normalized, selectedTranslations, reciterId);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const toggleVerseBookmark = (v: Verse, surahName: string) => {
+    const exists = verseBookmarks.some((b) => b.verseKey === v.verse_key);
+    const cleanTr = (v.translations?.[0]?.text || '').replace(/<[^>]+>/g, '');
+    const next = exists
+      ? verseBookmarks.filter((b) => b.verseKey !== v.verse_key)
+      : [
+          {
+            verseKey: v.verse_key,
+            surahName,
+            arabic: v.text_uthmani,
+            translation: cleanTr,
+          },
+          ...verseBookmarks,
+        ];
+    setVerseBookmarks(next);
+    localStorage.setItem('nafs_verse_bookmarks', JSON.stringify(next));
+  };
+
+  const copyVerseFormatted = (v: Verse, surahName: string) => {
+    const cleanTr = (v.translations?.[0]?.text || '').replace(/<[^>]+>/g, '');
+    const formatted = `${v.text_uthmani}\n\n"${cleanTr}"\n— Quran (${surahName} ${v.verse_key})`;
+    navigator.clipboard?.writeText(formatted).catch(() => {});
+    setCopiedKey(v.verse_key);
+    setTimeout(() => setCopiedKey(''), 2000);
   };
 
   const handleStudySearch = async (e: React.FormEvent) => {
@@ -170,12 +227,17 @@ export function QuranView({ initialSurah, initialMode }: Props) {
     if (!q) return;
     setSearchingStudy(true);
     try {
-      const res = await fetch(
-        `https://api.quran.com/api/v4/search?q=${encodeURIComponent(q)}&size=20&page=1&language=en`
-      );
+      const res = await fetch(`https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/en.sahih`);
       if (res.ok) {
-        const data = await res.json();
-        setStudyResults(data?.search?.results || []);
+        const json = await res.json();
+        const matches = Array.isArray(json?.data?.matches) ? json.data.matches : [];
+        setStudyResults(
+          matches.slice(0, 20).map((m: { surah?: { number: number }; numberInSurah: number; text: string }) => ({
+            verse_key: `${m.surah?.number || 1}:${m.numberInSurah}`,
+            text: '',
+            translations: [{ name: 'Saheeh International', text: m.text }],
+          }))
+        );
       }
     } catch {
       setStudyResults([]);
@@ -186,11 +248,8 @@ export function QuranView({ initialSurah, initialMode }: Props) {
 
   const saveAyahStudyNote = (verseKey: string, noteText: string) => {
     const next = { ...studyNotes };
-    if (noteText.trim()) {
-      next[verseKey] = noteText;
-    } else {
-      delete next[verseKey];
-    }
+    if (noteText.trim()) next[verseKey] = noteText;
+    else delete next[verseKey];
     setStudyNotes(next);
     localStorage.setItem('nafs_quran_study_notes', JSON.stringify(next));
   };
@@ -204,16 +263,12 @@ export function QuranView({ initialSurah, initialMode }: Props) {
       next = [...selectedTranslations, id];
     }
     setSelectedTranslations(next);
-    if (viewMode === 'reader') {
-      fetchSurahContent(selectedSurah, next, reciterId);
-    }
+    if (viewMode === 'reader') fetchSurahContent(selectedSurah, next, reciterId);
   };
 
   const handleReciterChange = (newReciterId: number) => {
     setReciterId(newReciterId);
-    if (viewMode === 'reader') {
-      fetchSurahContent(selectedSurah, selectedTranslations, newReciterId);
-    }
+    if (viewMode === 'reader') fetchSurahContent(selectedSurah, selectedTranslations, newReciterId);
   };
 
   const toggleTafseer = async (verseKey: string) => {
@@ -235,29 +290,6 @@ export function QuranView({ initialSurah, initialMode }: Props) {
     setLoadingTafseerKey(null);
   };
 
-  const playWordAudio = (audioPath?: string | null) => {
-    if (!audioPath) return;
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-      setPlayingKey(null);
-    }
-    const url = audioPath.startsWith('http') ? audioPath : `https://audio.qurancdn.com/${audioPath}`;
-    const audio = new Audio(url);
-    audioRef.current = audio;
-    audio.play().catch(() => {});
-  };
-
-  const handleWordTap = (verseKey: string, word: WordToken) => {
-    const key = `${verseKey}:${word.position}`;
-    if (selectedWordKey === key) {
-      setSelectedWordKey(null);
-      return;
-    }
-    setSelectedWordKey(key);
-    playWordAudio(word.audio_url);
-  };
-
   const toggleAudio = (rawUrl: string, key: string) => {
     if (audioRef.current) {
       audioRef.current.pause();
@@ -275,51 +307,46 @@ export function QuranView({ initialSurah, initialMode }: Props) {
     audio.play().catch(() => setPlayingKey(null));
   };
 
-  const filteredChapters = chapters
-    .filter((c) => {
-      if (filterType === 'makkah' && c.revelation_place !== 'makkah') return false;
-      if (filterType === 'madinah' && c.revelation_place !== 'madinah') return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          c.name_simple.toLowerCase().includes(q) ||
-          String(c.id) === q ||
-          (c.translated_name?.name || '').toLowerCase().includes(q)
-        );
-      }
-      return true;
-    })
-    .sort((a, b) => (filterType === 'revelation' ? a.revelation_order - b.revelation_order : a.id - b.id));
-
-  const visibleTranslations = translationsList.filter((t) => {
-    if (langFilter === 'all') {
-      return ['english', 'urdu', 'hindi', 'bengali', 'tamil', 'malayalam'].includes(
-        t.language_name.toLowerCase()
+  const filteredChapters = chapters.filter((c) => {
+    if (filterType === 'makkah' && c.revelation_place !== 'makkah') return false;
+    if (filterType === 'madinah' && c.revelation_place !== 'madinah') return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        c.name_simple.toLowerCase().includes(q) ||
+        String(c.id) === q ||
+        (c.translated_name?.name || '').toLowerCase().includes(q)
       );
     }
+    return true;
+  });
+
+  const visibleTranslations = translationsList.filter((t) => {
+    if (langFilter === 'all') return true;
     return t.language_name.toLowerCase() === langFilter;
   });
 
   const currentChapter = chapters.find((c) => c.id === selectedSurah);
   const activeTafsirMeta = tafsirsList.find((t) => t.id === selectedTafsirId);
+  const progressPct = Math.round((readSurahs.length / 114) * 100);
 
   return (
     <div className="space-y-4">
-      {/* Top 3-Mode Switcher: 114 Surahs | Simple Mushaf Reader | Quran Study Centre */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#252932] bg-[#161920] p-1.5 text-xs">
+      {/* Top 3-Mode Switcher */}
+      <div className="glass-action grid grid-cols-3 gap-1.5 rounded-2xl p-1.5 text-xs">
         <button
           type="button"
           onClick={() => setViewMode('map')}
-          className={`rounded-lg py-2 font-semibold transition ${
+          className={`rounded-xl py-2 font-semibold transition ${
             viewMode === 'map' ? 'bg-[#3d7a68] text-white' : 'text-[#9ca3af] hover:text-[#f3f0e8]'
           }`}
         >
-          114 Surahs
+          Surahs & Juz
         </button>
         <button
           type="button"
           onClick={() => openSurahReader(selectedSurah)}
-          className={`rounded-lg py-2 font-semibold transition ${
+          className={`rounded-xl py-2 font-semibold transition ${
             viewMode === 'reader' ? 'bg-[#3d7a68] text-white' : 'text-[#9ca3af] hover:text-[#f3f0e8]'
           }`}
         >
@@ -328,7 +355,7 @@ export function QuranView({ initialSurah, initialMode }: Props) {
         <button
           type="button"
           onClick={() => setViewMode('study')}
-          className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 font-semibold transition ${
+          className={`inline-flex items-center justify-center gap-1 rounded-xl py-2 font-semibold transition ${
             viewMode === 'study' ? 'bg-[#3d7a68] text-white' : 'text-[#9ca3af] hover:text-[#f3f0e8]'
           }`}
         >
@@ -337,117 +364,239 @@ export function QuranView({ initialSurah, initialMode }: Props) {
         </button>
       </div>
 
-      {/* MODE 1: CLEAN 114-SURAH INDEX */}
+      {/* MODE 1: SURAH LIST, JUZ 1–30 & BOOKMARKS */}
       {viewMode === 'map' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
-            <div className="flex items-center justify-between">
+          <div className="glass-reminder rounded-3xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#529984]">
-                  Al-Quran Al-Kareem • Verified Text
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#D6B77A]">
+                  Al-Quran Al-Kareem • Reading Progress {progressPct}%
                 </span>
-                <p className="text-xs text-[#9ca3af]">
-                  Simple, distraction-free reading • IndoPak & Uthmani
+                <p className="text-xs text-[#d6d3cb]">
+                  {readSurahs.length} of 114 Surahs visited • Last read: Surah {selectedSurah}
                 </p>
               </div>
               <button
                 onClick={() => openSurahReader(selectedSurah)}
-                className="rounded-lg bg-[#3d7a68] px-3 py-1.5 text-xs font-semibold text-white"
+                className="rounded-xl bg-[#3d7a68] px-3.5 py-2 text-xs font-semibold text-white"
               >
-                Continue Surah {selectedSurah}
+                Resume {selectedSurah} →
               </button>
             </div>
 
-            <div className="relative mt-3">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#9ca3af]" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Find Surah by name or number (1–114)..."
-                className="w-full rounded-lg border border-[#252932] bg-[#0f1115] py-2 pl-9 pr-3 text-sm text-[#f3f0e8] focus:border-[#529984] focus:outline-none"
-              />
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0f1115]">
+              <div style={{ width: `${progressPct}%` }} className="h-full rounded-full bg-[#D6B77A]" />
             </div>
 
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {/* Sub-tabs: 114 Surahs | 30 Juz | Saved Ayahs */}
+            <div className="grid grid-cols-3 gap-1.5 pt-1 text-xs">
               {(
                 [
-                  { id: 'all', label: 'All 114' },
-                  { id: 'makkah', label: 'Makki' },
-                  { id: 'madinah', label: 'Madani' },
-                  { id: 'revelation', label: 'Revelation Order' },
+                  { id: 'surahs', label: '114 Surahs' },
+                  { id: 'juz', label: '30 Juz' },
+                  { id: 'bookmarks', label: `Bookmarks (${verseBookmarks.length})` },
                 ] as const
-              ).map((f) => (
+              ).map((t) => (
                 <button
-                  key={f.id}
-                  onClick={() => setFilterType(f.id)}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                    filterType === f.id
-                      ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
+                  key={t.id}
+                  type="button"
+                  onClick={() => setDirectoryTab(t.id)}
+                  className={`rounded-xl border py-1.5 font-medium ${
+                    directoryTab === t.id
+                      ? 'border-[#D6B77A] bg-[#1e2c29] text-[#f3f0e8]'
                       : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
                   }`}
                 >
-                  {f.label}
+                  {t.label}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            {filteredChapters.map((ch) => (
-              <button
-                key={ch.id}
-                onClick={() => openSurahReader(ch.id)}
-                className={`rounded-xl border p-3.5 text-left transition ${
-                  ch.id === selectedSurah
-                    ? 'border-[#529984] bg-[#1a2224]'
-                    : 'border-[#252932] bg-[#161920] hover:border-[#3d7a68]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[#252932] bg-[#0f1115] text-xs font-bold text-[#c8a265]">
-                    {ch.id}
-                  </span>
-                  <span className="text-base font-semibold text-[#f3f0e8]">{ch.name_arabic}</span>
+          {directoryTab === 'surahs' && (
+            <>
+              <div className="relative">
+                <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#9ca3af]" />
+                <input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Find Surah by name or number (1–114)..."
+                  className="glass-action w-full rounded-2xl py-2 pl-10 pr-3 text-xs text-[#f3f0e8] focus:border-[#D6B77A] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'All 114' },
+                    { id: 'makkah', label: 'Makki' },
+                    { id: 'madinah', label: 'Madani' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setFilterType(f.id)}
+                    className={`rounded-xl border px-3 py-1 text-xs font-medium ${
+                      filterType === f.id
+                        ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
+                        : 'border-[#252932] bg-[#161920] text-[#9ca3af]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {filteredChapters.map((ch) => (
+                  <button
+                    key={ch.id}
+                    onClick={() => openSurahReader(ch.id)}
+                    className={`glass-action rounded-2xl p-3.5 text-left transition ${
+                      ch.id === selectedSurah ? 'border-[#D6B77A]' : 'hover:border-[#529984]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-[#252932] bg-[#0f1115] text-xs font-bold text-[#D6B77A]">
+                        {ch.id}
+                      </span>
+                      <span className="arabic-ui text-base font-semibold text-[#f3f0e8]">{ch.name_arabic}</span>
+                    </div>
+                    <div className="mt-2 font-serif text-sm font-bold text-[#f3f0e8]">{ch.name_simple}</div>
+                    <div className="text-[11px] text-[#9ca3af]">{ch.translated_name?.name}</div>
+                    <div className="mt-2 flex items-center justify-between border-t border-[#252932]/70 pt-1.5 text-[10px] text-[#9ca3af]">
+                      <span className="uppercase">{ch.revelation_place}</span>
+                      <span>{ch.verses_count} Ayahs</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {directoryTab === 'juz' && (
+            <div className="grid grid-cols-3 gap-2">
+              {JUZ_START_SURAH.map((startSurahId, idx) => {
+                const juzNum = idx + 1;
+                const surahMeta = chapters.find((c) => c.id === startSurahId);
+                return (
+                  <button
+                    key={juzNum}
+                    type="button"
+                    onClick={() => openSurahReader(startSurahId)}
+                    className="glass-action rounded-2xl p-3 text-left transition hover:border-[#D6B77A]"
+                  >
+                    <div className="text-xs font-bold text-[#D6B77A]">Juz {juzNum}</div>
+                    <div className="mt-1 truncate text-[11px] font-medium text-[#f3f0e8]">
+                      {surahMeta?.name_simple || `Surah ${startSurahId}`}
+                    </div>
+                    <div className="text-[10px] text-[#9ca3af]">Starts Surah {startSurahId}</div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {directoryTab === 'bookmarks' && (
+            <div className="space-y-2.5">
+              {verseBookmarks.length === 0 ? (
+                <div className="glass-action rounded-2xl p-6 text-center text-xs text-[#9ca3af]">
+                  No bookmarked Ayahs yet. Tap the bookmark icon beside any Ayah while reading to save it offline.
                 </div>
-                <div className="mt-2 font-serif text-sm font-bold text-[#f3f0e8]">{ch.name_simple}</div>
-                <div className="text-[11px] text-[#9ca3af]">{ch.translated_name?.name}</div>
-                <div className="mt-2 flex items-center justify-between border-t border-[#252932]/70 pt-1.5 text-[10px] text-[#9ca3af]">
-                  <span className="uppercase">{ch.revelation_place}</span>
-                  <span>{ch.verses_count} Ayahs</span>
-                </div>
-              </button>
-            ))}
-          </div>
+              ) : (
+                verseBookmarks.map((bm) => (
+                  <div
+                    key={bm.verseKey}
+                    onClick={() => openSurahReader(Number(bm.verseKey.split(':')[0] || '1'))}
+                    className="glass-action cursor-pointer rounded-2xl p-4 hover:border-[#D6B77A]"
+                  >
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#D6B77A]">
+                      <span>{bm.surahName} ({bm.verseKey})</span>
+                      <span>Open →</span>
+                    </div>
+                    <p className="arabic-script mt-2 text-lg text-[#f3f0e8]">{bm.arabic}</p>
+                    <p className="mt-1 text-xs text-[#d6d3cb]">{bm.translation}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {/* MODE 2: SIMPLE, HIGH-CLARITY MUSHAF READER */}
+      {/* MODE 2: DEDICATED MUSHAF & HIFZ READER */}
       {viewMode === 'reader' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
-            <div className="flex items-center justify-between gap-2">
+          <div className="glass-action rounded-3xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 onClick={() => setViewMode('map')}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#252932] bg-[#0f1115] px-2.5 py-1.5 text-xs font-medium text-[#d1d5db]"
+                className="inline-flex items-center gap-1 rounded-xl border border-[#252932] bg-[#0f1115] px-3 py-1.5 text-xs font-medium text-[#d1d5db]"
               >
-                <ChevronLeft className="h-3.5 w-3.5" /> Surahs
+                <ArrowLeft className="h-3.5 w-3.5" /> Surahs
               </button>
 
-              <button
-                onClick={() => setSettingsOpen((o) => !o)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
-                  settingsOpen
-                    ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
-                    : 'border-[#252932] bg-[#0f1115] text-[#d1d5db]'
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span>Script, Translation & Tafseer</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Memorisation (Hifz) Recall Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHifzMode((h) => !h);
+                    setRevealedHifzKeys({});
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                    hifzMode
+                      ? 'border-[#D6B77A] bg-[#1f1c16] text-[#D6B77A]'
+                      : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
+                  }`}
+                  title="Hide Arabic verses to test memorisation"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{hifzMode ? 'Hifz ON' : 'Hifz'}</span>
+                </button>
+
+                {/* Arabic Font Size */}
+                <div className="inline-flex items-center rounded-xl border border-[#252932] bg-[#0f1115] px-2 py-1 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = Math.max(20, arabicFontPx - 2);
+                      setArabicFontPx(next);
+                      localStorage.setItem('nafs_quran_ar_px', String(next));
+                    }}
+                    className="px-1.5 font-bold text-[#f3f0e8]"
+                  >
+                    A-
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = Math.min(44, arabicFontPx + 2);
+                      setArabicFontPx(next);
+                      localStorage.setItem('nafs_quran_ar_px', String(next));
+                    }}
+                    className="px-1.5 font-bold text-[#f3f0e8]"
+                  >
+                    A+
+                  </button>
+                </div>
+
+                <button
+                  onClick={() => setSettingsOpen((o) => !o)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium ${
+                    settingsOpen
+                      ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
+                      : 'border-[#252932] bg-[#0f1115] text-[#d1d5db]'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
             {currentChapter && (
-              <div className="mt-3 flex items-baseline justify-between border-t border-[#252932]/70 pt-3">
+              <div className="mt-3.5 flex items-baseline justify-between border-t border-[#252932]/70 pt-3">
                 <div>
                   <h2 className="font-serif text-lg font-bold text-[#f3f0e8]">
                     {currentChapter.id}. {currentChapter.name_simple}
@@ -456,86 +605,33 @@ export function QuranView({ initialSurah, initialMode }: Props) {
                     {currentChapter.translated_name?.name} • {currentChapter.verses_count} Ayahs
                   </p>
                 </div>
-                <span className="text-2xl font-semibold text-[#f3f0e8]">{currentChapter.name_arabic}</span>
+                <span className="arabic-ui text-2xl font-semibold text-[#D6B77A]">{currentChapter.name_arabic}</span>
               </div>
             )}
 
             {settingsOpen && (
-              <div className="mt-3.5 space-y-3.5 border-t border-[#252932] pt-3.5 text-xs">
+              <div className="mt-3.5 space-y-3 border-t border-[#252932] pt-3.5 text-xs">
                 <div>
-                  <div className="mb-1.5 font-semibold text-[#9ca3af]">Arabic Script Style:</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => setScriptStyle('indopak')}
-                      className={`rounded-lg border py-1.5 font-medium ${
-                        scriptStyle === 'indopak'
-                          ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
-                          : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
-                      }`}
-                    >
-                      IndoPak Script
-                    </button>
-                    <button
-                      onClick={() => setScriptStyle('uthmani')}
-                      className={`rounded-lg border py-1.5 font-medium ${
-                        scriptStyle === 'uthmani'
-                          ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
-                          : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
-                      }`}
-                    >
-                      Uthmani Script
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-1.5 font-semibold text-[#9ca3af]">Word-by-Word View:</div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => setWbwMode('tap')}
-                      className={`rounded-lg border py-1.5 font-medium ${
-                        wbwMode === 'tap'
-                          ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
-                          : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
-                      }`}
-                    >
-                      Tap Word (Clean)
-                    </button>
-                    <button
-                      onClick={() => setWbwMode('interlinear')}
-                      className={`rounded-lg border py-1.5 font-medium ${
-                        wbwMode === 'interlinear'
-                          ? 'border-[#529984] bg-[#1e2c29] text-[#a7d7c5]'
-                          : 'border-[#252932] bg-[#0f1115] text-[#9ca3af]'
-                      }`}
-                    >
-                      Show Under Every Word
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-1.5 font-semibold text-[#9ca3af]">Tafseer Edition:</div>
+                  <div className="mb-1 font-semibold text-[#9ca3af]">Tafseer Commentary:</div>
                   <select
                     value={selectedTafsirId}
                     onChange={(e) => setSelectedTafsirId(Number(e.target.value))}
-                    className="w-full rounded-lg border border-[#252932] bg-[#0f1115] px-3 py-2 text-xs text-[#f3f0e8]"
+                    className="w-full rounded-xl border border-[#252932] bg-[#0f1115] px-3 py-2 text-xs text-[#f3f0e8]"
                   >
-                    {tafsirsList.length === 0 && <option value={169}>Tafsir Ibn Kathir (English)</option>}
                     {tafsirsList.map((tf) => (
                       <option key={tf.id} value={tf.id}>
-                        [{tf.language_name.toUpperCase()}] {tf.name} — {tf.author_name}
+                        [{tf.language_name.toUpperCase()}] {tf.name}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <div className="mb-1.5 font-semibold text-[#9ca3af]">Audio Reciter (Qari):</div>
+                  <div className="mb-1 font-semibold text-[#9ca3af]">Reciter (Qari):</div>
                   <select
                     value={reciterId}
                     onChange={(e) => handleReciterChange(Number(e.target.value))}
-                    className="w-full rounded-lg border border-[#252932] bg-[#0f1115] px-3 py-2 text-xs text-[#f3f0e8]"
+                    className="w-full rounded-xl border border-[#252932] bg-[#0f1115] px-3 py-2 text-xs text-[#f3f0e8]"
                   >
                     {RECITERS.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -546,16 +642,14 @@ export function QuranView({ initialSurah, initialMode }: Props) {
                 </div>
 
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span className="font-semibold text-[#9ca3af]">
-                      Translations ({selectedTranslations.length} active):
-                    </span>
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="font-semibold text-[#9ca3af]">Translations:</span>
                     <select
                       value={langFilter}
                       onChange={(e) => setLangFilter(e.target.value)}
-                      className="rounded border border-[#252932] bg-[#0f1115] px-2 py-0.5 text-[11px] text-[#c8a265]"
+                      className="rounded border border-[#252932] bg-[#0f1115] px-2 py-0.5 text-[11px] text-[#D6B77A]"
                     >
-                      <option value="all">Indian & English</option>
+                      <option value="all">All Languages</option>
                       <option value="english">English</option>
                       <option value="urdu">Urdu</option>
                       <option value="hindi">Hindi</option>
@@ -564,23 +658,18 @@ export function QuranView({ initialSurah, initialMode }: Props) {
                       <option value="malayalam">Malayalam</option>
                     </select>
                   </div>
-
-                  <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-[#252932] bg-[#0f1115] p-2">
+                  <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-[#252932] bg-[#0f1115] p-2">
                     {visibleTranslations.map((tr) => {
                       const active = selectedTranslations.includes(tr.id);
                       return (
                         <button
                           key={tr.id}
                           onClick={() => toggleTranslationId(tr.id)}
-                          className={`flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left transition ${
-                            active
-                              ? 'bg-[#1e2c29] text-[#a7d7c5] font-semibold'
-                              : 'text-[#9ca3af] hover:text-[#f3f0e8]'
+                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left ${
+                            active ? 'bg-[#1e2c29] text-[#a7d7c5] font-semibold' : 'text-[#9ca3af]'
                           }`}
                         >
-                          <span>
-                            {tr.name} <span className="text-[10px] opacity-75">({tr.language_name})</span>
-                          </span>
+                          <span>{tr.name} ({tr.language_name})</span>
                           <span>{active ? '✓' : '+'}</span>
                         </button>
                       );
@@ -591,182 +680,111 @@ export function QuranView({ initialSurah, initialMode }: Props) {
             )}
           </div>
 
-          {/* Verses List */}
-          <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
+          <div className="glass-action rounded-3xl p-4 sm:p-5">
             {loading ? (
-              <p className="text-sm text-[#9ca3af]">Loading verified Quran verses...</p>
+              <p className="py-8 text-center text-sm text-[#9ca3af]">Loading verified Quran text...</p>
             ) : (
               <div className="divide-y divide-[#252932]">
                 {verses.map((v) => {
                   const tafseerEntry = openTafseers[v.verse_key];
                   const isLoadingTafseer = loadingTafseerKey === v.verse_key;
-                  const fallbackArabicLine =
-                    scriptStyle === 'indopak' && v.text_indopak ? v.text_indopak : v.text_uthmani;
-
-                  const activeWord = (v.words || []).find(
-                    (w) => selectedWordKey === `${v.verse_key}:${w.position}`
-                  );
+                  const isBookmarked = verseBookmarks.some((b) => b.verseKey === v.verse_key);
+                  const isArabicHidden = hifzMode && !revealedHifzKeys[v.verse_key];
 
                   return (
-                    <div key={v.verse_key} className="py-5 first:pt-0 last:pb-0">
+                    <div key={v.verse_key} className="py-5 first:pt-1 last:pb-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#c8a265]">{v.verse_key}</span>
+                        <span className="rounded-lg border border-[#252932] bg-[#0f1115] px-2.5 py-0.5 text-xs font-semibold text-[#D6B77A] tabular-nums">
+                          {v.verse_key}
+                        </span>
+
                         <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleVerseBookmark(v, currentChapter?.name_simple || 'Surah')}
+                            className="rounded-lg border border-[#252932] bg-[#0f1115] p-1.5 text-[#D6B77A]"
+                            title="Bookmark Ayah"
+                          >
+                            {isBookmarked ? <BookmarkCheck className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => copyVerseFormatted(v, currentChapter?.name_simple || 'Surah')}
+                            className="rounded-lg border border-[#252932] bg-[#0f1115] p-1.5 text-[#9ca3af]"
+                            title="Copy Ayah"
+                          >
+                            {copiedKey === v.verse_key ? <Check className="h-3.5 w-3.5 text-[#529984]" /> : <Copy className="h-3.5 w-3.5" />}
+                          </button>
+
                           <button
                             onClick={() => toggleTafseer(v.verse_key)}
                             className="inline-flex items-center gap-1 rounded-lg border border-[#252932] bg-[#0f1115] px-2.5 py-1 text-xs font-medium text-[#a7d7c5]"
                           >
                             <BookOpen className="h-3 w-3" />
-                            <span>
-                              {isLoadingTafseer
-                                ? 'Loading...'
-                                : tafseerEntry?.tafsirId === selectedTafsirId
-                                ? 'Hide Tafseer'
-                                : 'Tafseer'}
-                            </span>
+                            <span>{isLoadingTafseer ? '...' : 'Tafseer'}</span>
                           </button>
+
                           {v.audio?.url && (
                             <button
                               onClick={() => toggleAudio(v.audio!.url, v.verse_key)}
                               className="inline-flex items-center gap-1 rounded-lg border border-[#252932] bg-[#0f1115] px-2.5 py-1 text-xs font-medium text-[#d1d5db]"
                             >
-                              {playingKey === v.verse_key ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                              <span>{playingKey === v.verse_key ? 'Stop' : 'Recite'}</span>
+                              {playingKey === v.verse_key ? <Square className="h-3 w-3 text-[#D6B77A]" /> : <Play className="h-3 w-3 text-[#529984]" />}
+                              <span>{playingKey === v.verse_key ? 'Stop' : 'Listen'}</span>
                             </button>
                           )}
                         </div>
                       </div>
 
-                      {v.words && v.words.length > 0 ? (
-                        <div
-                          dir="rtl"
-                          className="my-3.5 flex flex-wrap items-start justify-start gap-x-2 gap-y-2.5"
+                      {isArabicHidden ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRevealedHifzKeys((p) => ({ ...p, [v.verse_key]: true }))
+                          }
+                          className="my-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D6B77A]/50 bg-[#0f1115] py-5 text-xs font-semibold text-[#D6B77A]"
                         >
-                          {v.words.map((w) => {
-                            const wordText =
-                              scriptStyle === 'indopak' && w.text_indopak ? w.text_indopak : w.text_uthmani;
-
-                            if (w.char_type_name === 'end') {
-                              return (
-                                <span
-                                  key={`${v.verse_key}-end-${w.position}`}
-                                  className="px-1 pt-1.5 text-xl text-[#c8a265] select-none"
-                                >
-                                  {wordText}
-                                </span>
-                              );
-                            }
-
-                            const isSelected = selectedWordKey === `${v.verse_key}:${w.position}`;
-
-                            return (
-                              <button
-                                key={`${v.verse_key}-w-${w.position}`}
-                                type="button"
-                                onClick={() => handleWordTap(v.verse_key, w)}
-                                className={`flex flex-col items-center rounded-lg border px-2 py-1.5 text-center transition ${
-                                  isSelected
-                                    ? 'border-[#529984] bg-[#1e2c29]'
-                                    : wbwMode === 'interlinear'
-                                    ? 'border-[#252932] bg-[#0f1115]/70'
-                                    : 'border-transparent hover:border-[#252932]'
-                                }`}
-                              >
-                                <span className="text-2xl leading-relaxed text-[#f3f0e8]">{wordText}</span>
-
-                                {wbwMode === 'interlinear' && (
-                                  <span dir="ltr" className="mt-1 flex flex-col items-center">
-                                    {w.transliteration?.text && (
-                                      <span className="text-[10px] italic text-[#c8a265]">
-                                        {w.transliteration.text}
-                                      </span>
-                                    )}
-                                    {w.translation?.text && (
-                                      <span className="max-w-[96px] text-[10px] leading-tight text-[#d6d3cb]">
-                                        {w.translation.text}
-                                      </span>
-                                    )}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
+                          <Eye className="h-4 w-4" />
+                          <span>Recite from memory, then tap to reveal Ayah {v.verse_key}</span>
+                        </button>
                       ) : (
-                        <p className="arabic-script my-3.5 text-2xl text-[#f3f0e8]">{fallbackArabicLine}</p>
-                      )}
-
-                      {activeWord && (
-                        <div className="mb-3.5 flex items-center justify-between gap-3 rounded-lg border border-[#3d7a68]/60 bg-[#0f1115] px-3.5 py-2.5">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-baseline gap-2">
-                              <span className="text-lg font-semibold text-[#f3f0e8]">
-                                {scriptStyle === 'indopak' && activeWord.text_indopak
-                                  ? activeWord.text_indopak
-                                  : activeWord.text_uthmani}
-                              </span>
-                              {activeWord.transliteration?.text && (
-                                <span className="text-xs italic text-[#c8a265]">
-                                  {activeWord.transliteration.text}
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-0.5 text-xs font-medium text-[#a7d7c5]">
-                              {activeWord.translation?.text || 'Word meaning unavailable'}
-                            </p>
-                          </div>
-
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {activeWord.audio_url && (
-                              <button
-                                type="button"
-                                onClick={() => playWordAudio(activeWord.audio_url)}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#252932] bg-[#161920] px-2.5 py-1 text-[11px] font-medium text-[#d1d5db]"
-                              >
-                                <Volume2 className="h-3.5 w-3.5 text-[#529984]" />
-                                <span>Listen</span>
-                              </button>
-                            )}
+                        <div className="relative">
+                          <p
+                            className="arabic-script my-4 text-[#f3f0e8]"
+                            style={{ fontSize: `${arabicFontPx}px` }}
+                          >
+                            {v.text_uthmani}
+                          </p>
+                          {hifzMode && (
                             <button
                               type="button"
-                              onClick={() => setSelectedWordKey(null)}
-                              className="rounded-md border border-[#252932] bg-[#161920] p-1 text-[#9ca3af]"
+                              onClick={() =>
+                                setRevealedHifzKeys((p) => ({ ...p, [v.verse_key]: false }))
+                              }
+                              className="mb-2 inline-flex items-center gap-1 text-[11px] text-[#9ca3af]"
                             >
-                              <X className="h-3.5 w-3.5" />
+                              <EyeOff className="h-3 w-3" /> Hide again
                             </button>
-                          </div>
+                          )}
                         </div>
                       )}
 
                       <div className="space-y-3">
-                        {(v.translations || []).map((t, idx) => {
-                          const meta = translationsList.find((item) => item.id === t.resource_id);
-                          const label = t.resource_name || meta?.name || '';
-                          return (
-                            <div key={`${v.verse_key}-${t.resource_id}-${idx}`}>
-                              {label && (
-                                <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#9ca3af]">
-                                  — {label}
-                                </div>
-                              )}
-                              <p
-                                className="text-sm leading-relaxed text-[#d6d3cb]"
-                                dangerouslySetInnerHTML={{ __html: t.text || '' }}
-                              />
-                            </div>
-                          );
-                        })}
+                        {(v.translations || []).map((t, idx) => (
+                          <p
+                            key={`${v.verse_key}-${t.resource_id}-${idx}`}
+                            className="leading-relaxed text-[#d6d3cb]"
+                            style={{ fontSize: `${translationFontPx}px` }}
+                            dangerouslySetInnerHTML={{ __html: t.text || '' }}
+                          />
+                        ))}
                       </div>
 
                       {tafseerEntry && (
-                        <div className="mt-3.5 rounded-lg border border-[#252932] bg-[#0f1115] p-3.5 text-xs leading-relaxed text-[#d6d3cb]">
-                          <div className="mb-1.5 flex items-center justify-between border-b border-[#252932] pb-1.5">
-                            <span className="font-semibold uppercase tracking-wider text-[#c8a265]">
-                              {activeTafsirMeta?.name || 'Tafsir Ibn Kathir'} — {v.verse_key}
-                            </span>
-                            {activeTafsirMeta?.author_name && (
-                              <span className="text-[10px] text-[#9ca3af]">{activeTafsirMeta.author_name}</span>
-                            )}
+                        <div className="mt-4 rounded-2xl border border-[#252932] bg-[#0f1115] p-3.5 text-xs leading-relaxed text-[#d6d3cb]">
+                          <div className="mb-1.5 font-semibold uppercase tracking-wider text-[#D6B77A]">
+                            {activeTafsirMeta?.name || 'Tafseer'} — {v.verse_key}
                           </div>
                           <div
                             className="space-y-2 [&_p]:mb-2"
@@ -779,23 +797,44 @@ export function QuranView({ initialSurah, initialMode }: Props) {
                 })}
               </div>
             )}
+
+            <div className="mt-5 flex items-center justify-between border-t border-[#252932] pt-4">
+              <button
+                type="button"
+                disabled={selectedSurah <= 1}
+                onClick={() => openSurahReader(selectedSurah - 1)}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#252932] bg-[#0f1115] px-3.5 py-2 text-xs font-medium text-[#d6d3cb] disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" /> Previous Surah
+              </button>
+
+              <span className="text-xs font-semibold text-[#D6B77A] tabular-nums">
+                Surah {selectedSurah} / 114
+              </span>
+
+              <button
+                type="button"
+                disabled={selectedSurah >= 114}
+                onClick={() => openSurahReader(selectedSurah + 1)}
+                className="inline-flex items-center gap-1 rounded-xl bg-[#3d7a68] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"
+              >
+                Next Surah <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* MODE 3: DEDICATED QURAN STUDY CENTRE (114-Surah Research, Tafsir & Personal Notes) */}
+      {/* MODE 3: QURAN STUDY CENTRE */}
       {viewMode === 'study' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#c8a265]">
-              Quran Study Centre • Verified Index
+          <div className="glass-action rounded-3xl p-4">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#D6B77A]">
+              Quran Study Centre
             </span>
             <h2 className="mt-0.5 font-serif text-lg font-bold text-[#f3f0e8]">
-              Research Topics & Classical Tafseer
+              Search Verses & Save Study Reflections
             </h2>
-            <p className="mt-1 text-xs text-[#9ca3af]">
-              Search any topic across all 6,236 verified Ayahs, open classical Tafseer, and record study reflections.
-            </p>
 
             <form onSubmit={handleStudySearch} className="mt-3 flex gap-2">
               <div className="relative flex-1">
@@ -804,98 +843,50 @@ export function QuranView({ initialSurah, initialMode }: Props) {
                   value={studyQuery}
                   onChange={(e) => setStudyQuery(e.target.value)}
                   placeholder="Search topic (e.g., patience, mercy, parents, charity)..."
-                  className="w-full rounded-lg border border-[#252932] bg-[#0f1115] py-2 pl-9 pr-3 text-xs text-[#f3f0e8] focus:border-[#529984] focus:outline-none"
+                  className="w-full rounded-xl border border-[#252932] bg-[#0f1115] py-2 pl-9 pr-3 text-xs text-[#f3f0e8]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={searchingStudy}
-                className="rounded-lg bg-[#3d7a68] px-4 py-2 text-xs font-semibold text-white"
+                className="rounded-xl bg-[#3d7a68] px-4 py-2 text-xs font-semibold text-white"
               >
-                {searchingStudy ? 'Searching...' : 'Search'}
+                {searchingStudy ? '...' : 'Search'}
               </button>
             </form>
-
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {['Patience', 'Mercy', 'Gratitude', 'Orphans', 'Prayer', 'Knowledge'].map((topic) => (
-                <button
-                  key={topic}
-                  type="button"
-                  onClick={() => {
-                    setStudyQuery(topic);
-                  }}
-                  className="rounded-md border border-[#252932] bg-[#0f1115] px-2.5 py-1 text-[11px] text-[#a7d7c5]"
-                >
-                  {topic}
-                </button>
-              ))}
-            </div>
           </div>
 
-          {studyResults.length > 0 && (
-            <div className="space-y-3">
-              {studyResults.map((hit) => {
-                const surahId = Number(hit.verse_key.split(':')[0] || '1');
-                return (
-                  <div key={hit.verse_key} className="rounded-xl border border-[#252932] bg-[#161920] p-4">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#c8a265]">Ayah {hit.verse_key}</span>
-                      <button
-                        type="button"
-                        onClick={() => openSurahReader(surahId)}
-                        className="rounded-lg border border-[#3d7a68] bg-[#1e2c29] px-2.5 py-1 text-[11px] font-semibold text-[#a7d7c5]"
-                      >
-                        Open in Mushaf →
-                      </button>
-                    </div>
-                    <p className="arabic-script mb-2 text-xl text-[#f3f0e8]">{hit.text}</p>
-                    {hit.translations?.[0]?.text && (
-                      <p
-                        className="text-xs leading-relaxed text-[#d6d3cb]"
-                        dangerouslySetInnerHTML={{ __html: hit.translations[0].text }}
-                      />
-                    )}
-                    <div className="mt-3 border-t border-[#252932] pt-2.5">
-                      <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[#9ca3af]">
-                        <NotebookPen className="h-3 w-3 text-[#c8a265]" /> Personal Study Note:
-                      </label>
-                      <input
-                        value={studyNotes[hit.verse_key] || ''}
-                        onChange={(e) => saveAyahStudyNote(hit.verse_key, e.target.value)}
-                        placeholder="Write your reflection or Tafseer takeaway for this Ayah..."
-                        className="w-full rounded-lg border border-[#252932] bg-[#0f1115] px-3 py-1.5 text-xs text-[#f3f0e8] focus:border-[#529984] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {Object.keys(studyNotes).length > 0 && (
-            <div className="rounded-xl border border-[#252932] bg-[#161920] p-4">
-              <h3 className="mb-2.5 font-serif text-sm font-bold text-[#f3f0e8]">
-                Saved Study Notes ({Object.keys(studyNotes).length})
-              </h3>
-              <div className="space-y-2">
-                {Object.entries(studyNotes).map(([vKey, note]) => (
-                  <div key={vKey} className="rounded-lg border border-[#252932] bg-[#0f1115] p-3 text-xs">
-                    <div className="flex items-center justify-between font-semibold text-[#c8a265]">
-                      <span>Ayah {vKey}</span>
-                      <button
-                        type="button"
-                        onClick={() => openSurahReader(Number(vKey.split(':')[0] || '1'))}
-                        className="text-[11px] text-[#529984]"
-                      >
-                        Read Surah →
-                      </button>
-                    </div>
-                    <p className="mt-1 text-[#d6d3cb]">{note}</p>
-                  </div>
-                ))}
+          {studyResults.map((hit) => {
+            const surahId = Number(hit.verse_key.split(':')[0] || '1');
+            return (
+              <div key={hit.verse_key} className="glass-action rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#D6B77A]">Ayah {hit.verse_key}</span>
+                  <button
+                    type="button"
+                    onClick={() => openSurahReader(surahId)}
+                    className="rounded-xl border border-[#3d7a68] bg-[#1e2c29] px-2.5 py-1 text-[11px] font-semibold text-[#a7d7c5]"
+                  >
+                    Open in Mushaf →
+                  </button>
+                </div>
+                {hit.translations?.[0]?.text && (
+                  <p className="text-xs leading-relaxed text-[#d6d3cb]">{hit.translations[0].text}</p>
+                )}
+                <div className="pt-1">
+                  <label className="mb-1 flex items-center gap-1 text-[11px] text-[#9ca3af]">
+                    <NotebookPen className="h-3 w-3 text-[#D6B77A]" /> Personal Note:
+                  </label>
+                  <input
+                    value={studyNotes[hit.verse_key] || ''}
+                    onChange={(e) => saveAyahStudyNote(hit.verse_key, e.target.value)}
+                    placeholder="Write reflection..."
+                    className="w-full rounded-xl border border-[#252932] bg-[#0f1115] px-3 py-1.5 text-xs text-[#f3f0e8]"
+                  />
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })}
         </div>
       )}
     </div>

@@ -1,0 +1,18 @@
+{
+  "name": "Nafs — Daily Worship, Salah & Quran",
+  "short_name": "Nafs",
+  "description": "A calm, trustworthy Islamic companion for Salah, Quran, Hadith, and daily remembrance of Allah SWT.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A1914",
+  "theme_color": "#102A22",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
