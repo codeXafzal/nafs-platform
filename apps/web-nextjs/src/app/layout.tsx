@@ -33,9 +33,17 @@ export const metadata: Metadata = {
   description:
     'A calm, trustworthy Islamic digital experience to establish Salah, read and reflect upon the Holy Quran, and remember Allah SWT.',
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Nafs',
+  },
   icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 };
 
@@ -59,7 +67,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js').catch(function() {});
+                  navigator.serviceWorker.register('/sw.js').then(function(reg) {
+                    if (reg.waiting) {
+                      window.dispatchEvent(new CustomEvent('nafs-sw-update', { detail: reg.waiting }));
+                    }
+                    reg.addEventListener('updatefound', function() {
+                      var newWorker = reg.installing;
+                      if (!newWorker) return;
+                      newWorker.addEventListener('statechange', function() {
+                        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                          window.dispatchEvent(new CustomEvent('nafs-sw-update', { detail: newWorker }));
+                        }
+                      });
+                    });
+                  }).catch(function() {});
                 });
               }
             `,

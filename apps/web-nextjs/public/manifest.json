@@ -1,18 +1,70 @@
 {
+  "id": "/?source=webapk",
   "name": "Nafs — Daily Worship, Salah & Quran",
   "short_name": "Nafs",
-  "description": "A calm, trustworthy Islamic companion for Salah, Quran, Hadith, and daily remembrance of Allah SWT.",
-  "start_url": "/",
+  "description": "A calm, trustworthy Islamic companion to establish Salah, read and reflect upon the Holy Quran, and remember Allah SWT.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "background_color": "#0A1914",
   "theme_color": "#102A22",
-  "orientation": "portrait-primary",
+  "categories": ["lifestyle", "books", "education"],
   "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Salah & Mosque Timings",
+      "short_name": "Salah",
+      "description": "View prayer schedule, mosque Jama'at times, and daily log",
+      "url": "/?open=salah",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Read Al-Quran",
+      "short_name": "Quran",
+      "description": "Open the verified Mushaf reader, Juz 1-30, and Tafsir",
+      "url": "/?open=quran",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "99 Names & Tasbih",
+      "short_name": "Dhikr",
+      "description": "Asma-ul-Husna with voice pronunciation and Tasbih",
+      "url": "/?open=dhikr",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Qibla Compass",
+      "short_name": "Qibla",
+      "description": "Find exact Kaaba direction from your location",
+      "url": "/?open=qibla",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

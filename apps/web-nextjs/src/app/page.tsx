@@ -69,6 +69,7 @@ import { QiblaStandaloneView } from '@/components/QiblaStandaloneView';
 import { KalamullahLibraryView } from '@/components/KalamullahLibraryView';
 import { ScholarVideosView } from '@/components/ScholarVideosView';
 import { OrphanCharityView } from '@/components/OrphanCharityView';
+import { WebApkOfflinePackCard, WebApkStatusBanner } from '@/components/WebApkManager';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -199,6 +200,14 @@ export default function NafsApp() {
 
     const savedSurah = Number(localStorage.getItem('nafs_last_surah') || '1');
     setLastSavedSurah(savedSurah);
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const openTarget = params.get('open');
+      if (openTarget === 'salah' || openTarget === 'quran' || openTarget === 'dhikr' || openTarget === 'qibla') {
+        setActiveScreen(openTarget);
+      }
+    }
 
     if (localStorage.getItem(`nafs_quran_dismissed_${getTodayISO()}`) === 'true') {
       setQuranReminderDismissedToday(true);
@@ -589,6 +598,8 @@ export default function NafsApp() {
           )}
         </div>
       </header>
+
+      <WebApkStatusBanner />
 
       {/* Optional City / Location Switcher */}
       {citySearchOpen && (
@@ -1084,6 +1095,8 @@ export default function NafsApp() {
       {activeScreen === 'charity' && <OrphanCharityView />}
 
       {activeScreen === 'settings' && (
+        <div className="space-y-4">
+        <WebApkOfflinePackCard onNotify={showToast} />
         <div className="glass-action rounded-3xl p-4 space-y-4 text-xs">
           <div className="flex items-center gap-2 font-serif text-base font-bold text-[#f3f0e8]">
             <Palette className="h-4 w-4 text-[#D6B77A]" />
@@ -1130,6 +1143,7 @@ export default function NafsApp() {
               </button>
             ))}
           </div>
+        </div>
         </div>
       )}
 
